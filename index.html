@@ -69,13 +69,36 @@
     #sTitle .rules{font-size:12.5px;margin:6px 0;padding:10px 14px}
   }
   /* 地圖 */
-  #sMap{padding:0;justify-content:center;background:#f6f3ec}
-  .mapwrap{position:relative;width:min(100vw,420px,calc((var(--app-h) - var(--safe-t) - var(--safe-b))*360/760));aspect-ratio:360/760}
-  .mapwrap svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-  .maphead{position:absolute;left:0;right:0;top:2.5%;text-align:center;pointer-events:none}
-  .maphead .t1{font-size:clamp(20px,6vw,26px);font-weight:bold;letter-spacing:3px;color:#5e8a3a;text-shadow:2px 2px 0 #fff}
-  .maphead .t2{font-size:13px;color:#7d8f6a;margin-top:4px}
-  .mapfoot{position:absolute;left:0;right:0;bottom:3%;display:flex;justify-content:center}
+  #sMap{padding:0;justify-content:flex-start;background:#a9d487}
+  .mapscroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;
+    overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .mapscroll::-webkit-scrollbar{display:none}
+  .mapworld{position:relative;width:min(100vw,420px);margin:0 auto}
+  .mapworld svg{position:absolute;left:0;width:100%;display:block}
+  .maptop,.mapbot{position:absolute;left:50%;transform:translateX(-50%);width:min(100vw,420px);display:flex;
+    justify-content:space-between;align-items:center;pointer-events:none;z-index:5;padding:0 12px}
+  .maptop{top:0;padding-top:calc(var(--safe-t) + 10px)}
+  .mapbot{bottom:0;padding-bottom:calc(var(--safe-b) + 14px)}
+  .maptop>*,.mapbot>*{pointer-events:auto}
+  .mtitle{background:rgba(255,255,255,.88);border-radius:18px;padding:6px 14px;box-shadow:0 3px 0 rgba(94,138,58,.25)}
+  .mtitle .t1{font-size:18px;font-weight:bold;letter-spacing:2px;color:#5e8a3a}
+  .mtitle .t2{font-size:12px;color:#7d8f6a;margin-top:1px}
+  .starbox{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.92);border-radius:999px;
+    padding:6px 14px 6px 10px;font-weight:bold;font-size:18px;color:#c98a12;box-shadow:0 3px 0 rgba(201,138,18,.25)}
+  .starbox svg{width:24px;height:24px;display:block}
+  .counters{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  .hintbox{font-size:15px;color:#a8873a;padding:4px 12px 4px 8px}
+  .hintbox svg{width:20px;height:20px}
+  #hintBtn{display:inline-flex;align-items:center;gap:4px}
+  #hintBtn svg{width:20px;height:20px;display:block}
+  #hintBtn b{color:#c98a12;margin-left:2px}
+  #hintBtn.empty{opacity:.55}
+  #goNow{opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .2s,transform .2s}
+  #goNow.on{opacity:1;transform:none;pointer-events:auto}
+  .winstars{display:flex;justify-content:center;gap:6px;margin:2px 0 4px}
+  .panel .winstars svg{width:40px;height:40px}
+  .winstars svg.on{animation:starpop .4s cubic-bezier(.3,1.8,.6,1) both}
+  @keyframes starpop{from{transform:scale(0)}to{transform:scale(1)}}
   .node{cursor:pointer}
   .node.lock{cursor:default}
   .pulse{animation:pulse 1.4s ease-out infinite;transform-box:fill-box;transform-origin:center}
@@ -163,10 +186,17 @@
 
 <!-- 森林小徑地圖 -->
 <section class="screen" id="sMap">
-  <div class="mapwrap" id="mapWrap">
-    <svg id="mapSvg" viewBox="0 0 360 760"></svg>
-    <div class="maphead"><div class="t1">森林小徑</div><div class="t2" id="mapProg"></div></div>
-    <div class="mapfoot"><button class="btn ghost small" id="mapHome">回首頁</button></div>
+  <div class="mapscroll" id="mapScroll"><div class="mapworld" id="mapWorld"></div></div>
+  <div class="maptop">
+    <div class="mtitle"><div class="t1">森林小徑</div><div class="t2" id="mapProg"></div></div>
+    <div class="counters">
+      <div class="starbox"><svg viewBox="0 0 24 24" id="starIcon"></svg><span id="starTotal">0</span></div>
+      <div class="starbox hintbox"><svg viewBox="0 0 24 24" id="bulbIcon"></svg><span id="hintTotal">0</span></div>
+    </div>
+  </div>
+  <div class="mapbot">
+    <button class="btn ghost small" id="mapHome">回首頁</button>
+    <button class="btn small" id="goNow">回到進度</button>
   </div>
 </section>
 
@@ -188,6 +218,7 @@
   <div class="panel">
     <svg id="winArt" viewBox="0 0 150 110"></svg>
     <h2>成功保護小豬！</h2>
+    <div class="winstars" id="winStars"></div>
     <p id="winText">大野狼怎麼吹都吹不倒</p>
     <div class="row">
       <button class="btn ghost small" id="winMap">地圖</button>
@@ -384,6 +415,7 @@ function solveLevel(g, H){
 }
 
 /* ---------- 遊戲 ---------- */
+let hintsUsed=0, lastHintKey='';
 let cur=0, grid=[], houses=[], drag=null, hintTimer=null, solved=false, solution=null;
 const board=$('board'), tray=$('tray');
 function cellPx(){ return board.getBoundingClientRect().width/4; }
@@ -397,7 +429,7 @@ function diffBadge(t){
 }
 
 function startLevel(i){
-  cur=i; solved=false; solution=null;
+  cur=i; solved=false; solution=null; hintsUsed=0; lastHintKey=''; updateHintBtn();
   const L=levelData(i);
   grid=L.g;
   houses=L.h.map((t,k)=>({type:t, cells:norm(BASE[t]), pos:null, mat:MATS[k]}));
@@ -557,10 +589,19 @@ function check(){
   solved=true;
   setTip('大野狼來了！','good');
   const w=$('ch'+wolfIdx); if(w) w.classList.add('wolf-blow');
-  if(cur===cleared && cleared<TOTAL){ cleared++; saveCleared(cleared); }
+  const earned = hintsUsed===0 ? 3 : hintsUsed===1 ? 2 : 1;
+  setStars(cur, earned);
+  const progressed = cur===cleared && cleared<TOTAL;
+  if(progressed){ cleared++; saveCleared(cleared); updateHintBtn(); }
+  const gotHint = progressed && cleared%5===0;
+  $('winStars').innerHTML=[0,1,2].map(k=>`<svg viewBox="0 0 40 40" class="${k<earned?'on':''}" style="animation-delay:${.2+k*.18}s">${starShape(20,21,17,k<earned?STAR_ON:STAR_OFF)}</svg>`).join('');
   setTimeout(()=>{
     const last=cur===TOTAL-1;
-    $('winText').textContent=last?'全部關卡都完成了，小豬們好安全！':'大野狼怎麼吹都吹不倒';
+    $('winText').textContent = last ? '全部關卡都完成了，小豬們好安全！'
+      : gotHint ? `得到 1 個提示！現在有 ${hintsLeft()} 個提示`
+      : progressed ? `再過 ${5-cleared%5} 關可以得到 1 個提示`
+      : earned<3 ? '不用提示過關，可以拿到 3 顆星'
+      : '大野狼怎麼吹都吹不倒';
     $('winNext').style.display=last?'none':'';
     $('winModal').classList.add('on');
   },1450);
@@ -578,6 +619,11 @@ function hint(){
     return h.type!==s.code || mine.join()!==s.cells.join();
   });
   if(!target) return;
+  const key=target.code+target.cells.join();
+  if(key!==lastHintKey){
+    if(hintsLeft()<=0){ setTip('沒有提示了，每過 5 關可以得到 1 個提示','bad'); return; }
+    spendHint(); hintsUsed++; lastHintKey=key;
+  }
   const hl=$('hlLayer'); clearTimeout(hintTimer);
   hl.querySelectorAll('.hint').forEach(x=>x.remove());
   target.cells.forEach(i=>{
@@ -618,96 +664,184 @@ function pathD(pts){
 }
 function lockIcon(){ return `<path d="M-7 -4 V-9 a7 7 0 0 1 14 0 V-4" fill="none" stroke="#8f857a" stroke-width="3.5"/><rect x="-10" y="-5" width="20" height="15" rx="4" fill="#8f857a"/><circle cx="0" cy="2" r="2.5" fill="#d9d2c8"/>`; }
 
-function buildMap(){
+/* ---------- 星星 ---------- */
+/* ---------- 星星（每關最多 3 顆）與提示（每過 5 關得 1 個） ---------- */
+const STAR_KEY='three-pigs-stars', HINT_KEY='three-pigs-hints-used';
+let starStr=(()=>{ try{ return localStorage.getItem(STAR_KEY)||'' }catch(e){ return '' } })();
+if(starStr.length<TOTAL) starStr=starStr+'0'.repeat(TOTAL-starStr.length);
+// 改版前已完成的關卡一律 3 星
+(()=>{ let a=starStr.split(''), ch=false; for(let i=0;i<cleared;i++) if(a[i]==='0'){ a[i]='3'; ch=true; } if(ch){ starStr=a.join(''); try{ localStorage.setItem(STAR_KEY,starStr) }catch(e){} } })();
+function getStars(i){ return +starStr[i]||0; }
+function setStars(i,n){
+  if(n<=getStars(i)) return;
+  starStr=starStr.slice(0,i)+n+starStr.slice(i+1);
+  try{ localStorage.setItem(STAR_KEY,starStr) }catch(e){}
+}
+function totalStars(){ let t=0; for(let i=0;i<starStr.length;i++) t+=+starStr[i]; return t; }
+let hintsSpent=(()=>{ try{ return parseInt(localStorage.getItem(HINT_KEY))||0 }catch(e){ return 0 } })();
+function hintsLeft(){ return Math.max(0, Math.floor(cleared/5)-hintsSpent); }
+function spendHint(){ hintsSpent++; try{ localStorage.setItem(HINT_KEY,String(hintsSpent)) }catch(e){} updateHintBtn(); }
+function updateHintBtn(){
+  const n=hintsLeft(), b=$('hintBtn');
+  b.innerHTML=`<svg viewBox="0 0 24 24">${bulbIcon(n>0)}</svg>提示 <b>${n}</b>`;
+  b.classList.toggle('empty', n===0);
+}
+function bulbIcon(on){
+  return `${on?'<path d="M12 1.5v2 M4.5 4.5l1.4 1.4 M19.5 4.5l-1.4 1.4 M2 12h2 M20 12h2" stroke="#ffc93c" stroke-width="1.8" stroke-linecap="round"/>':''}
+    <path d="M12 5.5a6 6 0 0 0-3.6 10.8V18h7.2v-1.7A6 6 0 0 0 12 5.5Z" fill="${on?'#ffd75e':'#e3dbcf'}"/>
+    <rect x="8.6" y="18.6" width="6.8" height="2.6" rx="1.2" fill="${on?'#b9a27a':'#cfc6b8'}"/>`;
+}
+function starShape(x,y,r,fill){
+  let d=''; for(let k=0;k<10;k++){ const a=-Math.PI/2+k*Math.PI/5, rr=k%2?r*.48:r; d+=(k?'L':'M')+(x+Math.cos(a)*rr).toFixed(1)+' '+(y+Math.sin(a)*rr).toFixed(1); }
+  return `<path d="${d}Z" fill="${fill}" stroke="${fill}" stroke-width="${r*.28}" stroke-linejoin="round"/>`;
+}
+const STAR_ON='#ffc93c', STAR_OFF='#e3dbcf';
+
+/* ---------- 可捲動的森林小徑 ---------- */
+const STEP=115, TOPPAD=270, BOTPAD=210, XS=[180,255,125,240,155], CHUNK=1150;
+let MAP=null; // 目前地圖的尺寸資訊
+function mapInfo(){
   const curLv=Math.min(cleared,TOTAL-1);
-  const start=curLv-2; // 前 2 關、目前、後 2 關
-  const rand=mulberry(start*9973+17);
-  const pts=[[200,800]].concat(NODE_POS,[[200,60],[175,-40]]);
-  let s=`<defs>
-    <linearGradient id="fogTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f3ec"/><stop offset=".45" stop-color="#f6f3ec" stop-opacity=".95"/><stop offset="1" stop-color="#f6f3ec" stop-opacity="0"/></linearGradient>
-    <linearGradient id="fogBot" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f6f3ec"/><stop offset=".4" stop-color="#f6f3ec" stop-opacity=".95"/><stop offset="1" stop-color="#f6f3ec" stop-opacity="0"/></linearGradient>
-    <filter id="blur"><feGaussianBlur stdDeviation="9"/></filter>
-  </defs>
-  <rect width="360" height="760" fill="#a9d487"/>`;
-  // 地上的小草紋
-  for(let i=0;i<70;i++){ const x=rand()*360,y=rand()*760; s+=`<path d="M${x} ${y} q-2 -6 -5 -8 M${x+3} ${y} q0 -7 2 -10 M${x+6} ${y} q2 -5 6 -6" fill="none" stroke="#8fc06a" stroke-width="2" stroke-linecap="round"/>`; }
-  // 小徑
+  const maxShown=Math.min(TOTAL-1,curLv+2);
+  const ms=Math.min(window.innerWidth,420)/360;
+  const vh=(document.getElementById('mapScroll').clientHeight||window.innerHeight)/ms;
+  const H=Math.max(TOPPAD+maxShown*STEP+BOTPAD, Math.ceil(vh)+10); // 地圖至少一整個螢幕高
+  return {curLv,maxShown,H};
+}
+function lvY(lv){ return MAP.H-BOTPAD-lv*STEP; }
+function lvX(lv){ return XS[((lv%5)+5)%5]; }
+function mapScale(){ return $('mapWorld').getBoundingClientRect().width/360; }
+
+function nodeSVG(lv){
+  const x=lvX(lv), y=lvY(lv);
+  const T=TIERS[levelData(lv).t];
+  let s=`<g transform="translate(${x} ${y+48})" pointer-events="none"><rect x="-26" y="-11" width="52" height="22" rx="11" fill="#fff" stroke="${T.color}" stroke-width="2.5"/><text y="5" text-anchor="middle" font-size="12.5" font-weight="bold" fill="${T.color}">${T.name}</text></g>`;
+  const state= lv<cleared ? 'done' : lv===MAP.curLv ? 'now' : 'lock';
+  // 每第 5 關掛一顆星星：過了就亮起來
+  // 每第 5 關：過了得到 1 個提示（燈泡亮起）
+  const milestone = (lv+1)%5===0 ? `<g pointer-events="none" transform="translate(${x+(state==='now'?44:38)} ${y+8})"><circle r="15" fill="#fff"/><g transform="translate(-11 -12) scale(.92)">${bulbIcon(lv<cleared)}</g></g>` : '';
+  if(state==='now'){
+    s+=`<g class="node" data-lv="${lv}" transform="translate(${x} ${y})">
+      <circle r="36" fill="#ffb48f" class="pulse"/>
+      <circle r="36" fill="#e8876c" stroke="#fff" stroke-width="5"/>
+      <text y="7" text-anchor="middle" font-size="${lv+1>=1000?19:24}" font-weight="bold" fill="#fff">${lv+1}</text>
+    </g>
+    <g class="bob" pointer-events="none"><g transform="translate(${x+(x<180?34:-86)} ${y-62}) scale(.52)">${pigSVG('A').replace('<svg','<svg width="100" height="100"')}</g></g>`;
+  }else if(state==='done'){
+    s+=`<g class="node" data-lv="${lv}" transform="translate(${x} ${y})">
+      <circle r="30" fill="#b6df95" stroke="#fff" stroke-width="5"/>
+      <circle r="30" fill="none" stroke="#6faa48" stroke-width="2"/>
+      <text y="7" text-anchor="middle" font-size="${lv+1>=1000?16:20}" font-weight="bold" fill="#4f7f30">${lv+1}</text>
+      <g pointer-events="none">${[0,1,2].map(k=>starShape(-20+k*20, k===1?-41:-36, 9, k<getStars(lv)?STAR_ON:STAR_OFF)).join('')}</g>
+    </g>`;
+  }else{
+    s+=`<g class="node lock" data-lv="${lv}" transform="translate(${x} ${y})">
+      <circle r="30" fill="#e6e0d6" stroke="#fff" stroke-width="5"/>
+      <g transform="translate(0 -4)">${lockIcon()}</g>
+      <text y="22" text-anchor="middle" font-size="11" font-weight="bold" fill="#9a9086">${lv+1}</text>
+    </g>`;
+  }
+  return s+milestone;
+}
+
+function chunkSVG(k){
+  const y0=k*CHUNK, y1=Math.min(MAP.H,(k+1)*CHUNK), h=y1-y0;
+  let s=`<svg viewBox="0 ${y0} 360 ${h}" style="top:calc(${y0}px*var(--ms));height:calc(${h}px*var(--ms))" data-chunk="${k}">`;
+  s+=`<rect x="0" y="${y0}" width="360" height="${h}" fill="#a9d487"/>`;
+  // 草紋與兩側裝飾：以「距離起點」分帶，地圖變長也不會變
+  const dFrom=MAP.H-y1, dTo=MAP.H-y0;
+  for(let b=Math.floor(dFrom/70)-1;b<=Math.ceil(dTo/70)+1;b++){
+    if(b<0) continue;
+    const rand=mulberry(b*7919+3);
+    const yb=MAP.H-b*70;
+    for(let i=0;i<9;i++){ const x=rand()*360, y=yb-rand()*70; s+=`<path d="M${x} ${y} q-2 -6 -5 -8 M${x+3} ${y} q0 -7 2 -10 M${x+6} ${y} q2 -5 6 -6" fill="none" stroke="#8fc06a" stroke-width="2" stroke-linecap="round"/>`; }
+    for(const side of [0,1]){
+      if(rand()<0.25) continue;
+      const x= side===0 ? 18+rand()*52 : 292+rand()*52;
+      const yy=yb-35+rand()*20-10;
+      const isAnimal=rand()<0.3;
+      const kind=isAnimal?ANIMALS[Math.floor(rand()*ANIMALS.length)]:PLANTS[Math.floor(rand()*PLANTS.length)];
+      const sc=(kind==='tree'||kind==='pine')?0.8+rand()*0.35:0.9+rand()*0.3;
+      const flip=rand()<.5&&isAnimal;
+      if(yy<TOPPAD-120) continue; // 霧裡不放
+      let g=DECOR[kind](x,yy,sc);
+      if(flip) g=`<g transform="translate(${2*x} 0) scale(-1 1)">${g}</g>`;
+      s+=g;
+    }
+  }
+  // 小徑：只取這一段附近的關卡點
+  const lvLo=Math.max(0,Math.floor((MAP.H-BOTPAD-y1)/STEP)-2);
+  const lvHi=Math.min(MAP.maxShown,Math.ceil((MAP.H-BOTPAD-y0)/STEP)+2);
+  const pts=[];
+  if(lvLo===0) pts.push([200,MAP.H+40]);
+  for(let lv=lvLo;lv<=lvHi;lv++) pts.push([lvX(lv),lvY(lv)]);
+  if(lvHi===MAP.maxShown){ pts.push([200,lvY(MAP.maxShown)-150]); pts.push([175,-40]); }
   const d=pathD(pts);
   s+=`<path d="${d}" fill="none" stroke="#c9a874" stroke-width="58" stroke-linecap="round"/>`;
   s+=`<path d="${d}" fill="none" stroke="#ecd3a2" stroke-width="48" stroke-linecap="round"/>`;
   s+=`<path d="${d}" fill="none" stroke="#f6e2b9" stroke-width="6" stroke-dasharray="2 20" stroke-linecap="round"/>`;
-  // 兩側裝飾
-  const items=[];
-  for(let y=150;y<=720;y+=70){
-    for(const side of [0,1]){
-      if(rand()<0.25) continue;
-      const x= side===0 ? 18+rand()*52 : 292+rand()*52;
-      const yy=y+rand()*20-10;
-      const isAnimal=rand()<0.3;
-      const kind=isAnimal?ANIMALS[Math.floor(rand()*ANIMALS.length)]:PLANTS[Math.floor(rand()*PLANTS.length)];
-      const sc=(kind==='tree'||kind==='pine')?0.8+rand()*0.35:0.9+rand()*0.3;
-      items.push({x,yy,kind,sc,flip:rand()<.5&&isAnimal});
-    }
+  // 起點木牌
+  if(y1>MAP.H-BOTPAD){ s+=`<g transform="translate(270 ${MAP.H-95})"><rect x="-3" y="-30" width="6" height="34" fill="#9a6a44"/><rect x="-28" y="-46" width="56" height="22" rx="6" fill="#d9a070" stroke="#8f5a33" stroke-width="3"/><text y="-30" text-anchor="middle" font-size="13" font-weight="bold" fill="#6b4a3a">起點</text></g>`; }
+  for(let lv=lvLo;lv<=lvHi;lv++) s+=nodeSVG(lv);
+  // 最上方的霧（遮住還沒開放的路）
+  if(y0<TOPPAD){
+    const fb=lvY(MAP.maxShown)-55;
+    s+=`<defs><linearGradient id="fogG${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f3ec"/><stop offset=".55" stop-color="#f6f3ec" stop-opacity=".96"/><stop offset="1" stop-color="#f6f3ec" stop-opacity="0"/></linearGradient><filter id="blur${k}"><feGaussianBlur stdDeviation="9"/></filter></defs>
+      <rect x="0" y="0" width="360" height="${fb}" fill="url(#fogG${k})"/>
+      <g filter="url(#blur${k})" fill="#f6f3ec" opacity=".9"><g class="drift1"><ellipse cx="60" cy="${fb-50}" rx="80" ry="30"/><ellipse cx="270" cy="${fb-65}" rx="90" ry="32"/><ellipse cx="170" cy="${fb-95}" rx="120" ry="34"/></g></g>`;
   }
-  items.sort((a,b)=>a.yy-b.yy).forEach(it=>{
-    let g=DECOR[it.kind](it.x,it.yy,it.sc);
-    if(it.flip) g=`<g transform="translate(${2*it.x} 0) scale(-1 1)">${g}</g>`;
-    s+=g;
-  });
-  // 關卡點
-  NODE_POS.forEach(([x,y],j)=>{
-    const lv=start+j;
-    if(lv<0||lv>=TOTAL) return;
-    const T=TIERS[levelData(lv).t];
-    s+=`<g transform="translate(${x} ${y+48})" pointer-events="none"><rect x="-26" y="-11" width="52" height="22" rx="11" fill="#fff" stroke="${T.color}" stroke-width="2.5"/><text y="5" text-anchor="middle" font-size="12.5" font-weight="bold" fill="${T.color}">${T.name}</text></g>`;
-    const state= lv<cleared ? 'done' : lv===curLv ? 'now' : 'lock';
-    if(state==='now'){
-      s+=`<g class="node" data-lv="${lv}" transform="translate(${x} ${y})">
-        <circle r="36" fill="#ffb48f" class="pulse"/>
-        <circle r="36" fill="#e8876c" stroke="#fff" stroke-width="5"/>
-        <text y="7" text-anchor="middle" font-size="${lv+1>=1000?19:24}" font-weight="bold" fill="#fff">${lv+1}</text>
-      </g>
-      <g class="bob" pointer-events="none"><g transform="translate(${x+(x<180?34:-86)} ${y-62}) scale(.52)">${pigSVG('A').replace('<svg','<svg width="100" height="100"')}</g></g>`;
-    }else if(state==='done'){
-      s+=`<g class="node" data-lv="${lv}" transform="translate(${x} ${y})">
-        <circle r="30" fill="#b6df95" stroke="#fff" stroke-width="5"/>
-        <circle r="30" fill="none" stroke="#6faa48" stroke-width="2"/>
-        <text y="5" text-anchor="middle" font-size="${lv+1>=1000?16:20}" font-weight="bold" fill="#4f7f30">${lv+1}</text>
-        <g transform="translate(20 -22)"><circle r="11" fill="#6faa48" stroke="#fff" stroke-width="3"/><path d="M-5 0 L-1 4 L6 -4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
-      </g>`;
-    }else{
-      s+=`<g class="node lock" data-lv="${lv}" transform="translate(${x} ${y})">
-        <circle r="30" fill="#e6e0d6" stroke="#fff" stroke-width="5"/>
-        <g transform="translate(0 -4)">${lockIcon()}</g>
-        <text y="22" text-anchor="middle" font-size="11" font-weight="bold" fill="#9a9086">${lv+1}</text>
-      </g>`;
-    }
-  });
-  // 霧
-  s+=`<rect x="0" y="0" width="360" height="150" fill="url(#fogTop)"/>
-      <rect x="0" y="650" width="360" height="110" fill="url(#fogBot)"/>
-      <g filter="url(#blur)" fill="#f6f3ec" opacity=".9">
-        <g class="drift1"><ellipse cx="60" cy="110" rx="80" ry="30"/><ellipse cx="270" cy="95" rx="90" ry="32"/><ellipse cx="170" cy="70" rx="120" ry="34"/></g>
-        <g class="drift2"><ellipse cx="90" cy="690" rx="100" ry="30"/><ellipse cx="290" cy="705" rx="90" ry="28"/><ellipse cx="190" cy="740" rx="140" ry="34"/></g>
-      </g>`;
-  if(start<0){ const [sx,sy]=NODE_POS[-start-1]; s+=`<g transform="translate(${sx} ${sy+20})"><rect x="-3" y="-30" width="6" height="34" fill="#9a6a44"/><rect x="-28" y="-46" width="56" height="22" rx="6" fill="#d9a070" stroke="#8f5a33" stroke-width="3"/><text y="-30" text-anchor="middle" font-size="13" font-weight="bold" fill="#6b4a3a">起點</text></g>`; }
-  const svg=$('mapSvg'); svg.innerHTML=s;
-  svg.querySelectorAll('.node').forEach(n=>{
-    n.addEventListener('click',()=>{
-      const lv=+n.dataset.lv;
-      if(n.classList.contains('lock')){ n.classList.remove('nudge'); void n.getBBox(); n.classList.add('nudge'); return; }
-      startLevel(lv);
-    });
-  });
-  $('mapProg').textContent = cleared>=TOTAL ? '全部關卡都完成了' : `已過 ${cleared} 關`;
-  show('sMap');
+  return s+`</svg>`;
 }
+
+let renderedChunks=new Set(), mapRAF=0;
+function updateChunks(){
+  mapRAF=0;
+  const sc=$('mapScroll'), s=mapScale(); if(!s) return;
+  const top=sc.scrollTop/s, bot=(sc.scrollTop+sc.clientHeight)/s, pad=sc.clientHeight/s;
+  const k0=Math.max(0,Math.floor((top-pad)/CHUNK)), k1=Math.floor((bot+pad)/CHUNK);
+  const world=$('mapWorld');
+  world.querySelectorAll('svg[data-chunk]').forEach(el=>{ const k=+el.dataset.chunk; if(k<k0||k>k1){ el.remove(); renderedChunks.delete(k); } });
+  for(let k=k0;k<=k1;k++){
+    if(k*CHUNK>=MAP.H||renderedChunks.has(k)) continue;
+    world.insertAdjacentHTML('beforeend',chunkSVG(k)); renderedChunks.add(k);
+  }
+  // 「回到進度」：目前這關不在畫面中間附近時才出現
+  const cy=lvY(MAP.curLv)*s - sc.scrollTop;
+  $('goNow').classList.toggle('on', cy<sc.clientHeight*0.15 || cy>sc.clientHeight*0.85);
+}
+function scrollToNow(smooth){
+  const sc=$('mapScroll'), s=mapScale();
+  const target=lvY(MAP.curLv)*s - sc.clientHeight*0.55;
+  sc.scrollTo({top:Math.max(0,target), behavior:smooth?'smooth':'auto'});
+}
+function buildMap(){
+  MAP=mapInfo();
+  show('sMap');
+  const world=$('mapWorld');
+  world.innerHTML=''; renderedChunks.clear();
+  world.style.height=`calc(${MAP.H}px*var(--ms))`;
+  $('mapProg').textContent = cleared>=TOTAL ? '全部關卡都完成了' : `已過 ${cleared} 關`;
+  $('starTotal').textContent = totalStars();
+  $('hintTotal').textContent = hintsLeft();
+  scrollToNow(false);
+  updateChunks();
+}
+$('mapScroll').addEventListener('scroll',()=>{ if(!mapRAF) mapRAF=requestAnimationFrame(updateChunks); },{passive:true});
+$('mapWorld').addEventListener('click',e=>{
+  const n=e.target.closest('.node'); if(!n) return;
+  const lv=+n.dataset.lv;
+  if(n.classList.contains('lock')){ n.classList.remove('nudge'); void n.getBBox(); n.classList.add('nudge'); return; }
+  startLevel(lv);
+});
+$('goNow').onclick=()=>scrollToNow(true);
+window.addEventListener('resize',()=>{ if($('sMap').classList.contains('on')){ renderedChunks.clear(); $('mapWorld').querySelectorAll('svg').forEach(x=>x.remove()); updateChunks(); } });
 
 
 /* ---------- 適應螢幕、禁止縮放與捲動 ---------- */
 function fitScreen(){
   const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
   document.documentElement.style.setProperty('--app-h', Math.round(h)+'px');
+  document.documentElement.style.setProperty('--ms', (Math.min(window.innerWidth,420)/360).toFixed(5));
   window.scrollTo(0,0);
 }
 fitScreen();
@@ -716,7 +850,7 @@ window.addEventListener('orientationchange', ()=>setTimeout(fitScreen,200));
 if(window.visualViewport) window.visualViewport.addEventListener('resize', fitScreen);
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchstart',e=>{ if(e.touches.length>1) e.preventDefault(); },{passive:false});
-document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{ if(!e.target.closest('.mapscroll')) e.preventDefault(); },{passive:false});
 let lastTouchEnd=0;
 document.addEventListener('touchend',e=>{
   const now=Date.now();
@@ -736,6 +870,9 @@ $('hintBtn').onclick=hint;
 $('winMap').onclick=()=>{ $('winModal').classList.remove('on'); buildMap(); };
 $('winNext').onclick=()=>{ $('winModal').classList.remove('on'); startLevel(cur+1); };
 
+$('starIcon').innerHTML=starShape(12,12.5,10,STAR_ON);
+$('bulbIcon').innerHTML=bulbIcon(true);
+updateHintBtn();
 /* 首頁與過關插圖 */
 (function(){
   const S=(svg)=>svg.replace('<svg','<svg width="100" height="100" overflow="visible"');
