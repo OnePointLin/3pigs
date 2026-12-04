@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>三隻小豬蓋房子</title>
+<style>
+  :root{
+    --bg:#fdf3e7; --dot:#f1dcc6; --ink:#6b4a3a; --sub:#a08572;
+    --card:#fffaf3; --line:#ecd9c4; --accent:#e8876c;
+    --cell:min(19vw,84px,11vh);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+    color:var(--ink);
+    background-color:var(--bg);
+    background-image:radial-gradient(var(--dot) 2px, transparent 2.5px);
+    background-size:22px 22px;
+    touch-action:manipulation;
+    user-select:none;-webkit-user-select:none;
+    overflow-x:hidden;
+  }
+  .screen{display:none;min-height:100vh;flex-direction:column;align-items:center;padding:22px 14px 30px}
+  .screen.on{display:flex}
+  h1{font-size:clamp(28px,8vw,40px);letter-spacing:4px;color:#d9735a;text-shadow:3px 3px 0 #fff;text-align:center}
+  .sub{color:var(--sub);font-size:15px;margin-top:8px;text-align:center;line-height:1.7}
+  .btn{
+    border:none;cursor:pointer;font:inherit;font-weight:bold;letter-spacing:2px;color:#fff;
+    background:var(--accent);padding:11px 30px;border-radius:999px;font-size:16px;
+    box-shadow:0 5px 0 #c96a52;transition:transform .1s;
+  }
+  .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #c96a52}
+  .btn.ghost{background:#fff;color:var(--ink);box-shadow:0 5px 0 var(--line);border:2px solid var(--line)}
+  .btn.small{padding:8px 16px;font-size:14px;letter-spacing:1px}
+
+  /* 首頁 */
+  .hero{margin:18px 0 14px;width:min(86vw,340px)}
+  .rules{
+    background:var(--card);border:3px solid var(--line);border-radius:24px;
+    padding:16px 18px;max-width:380px;font-size:14.5px;line-height:1.8;margin:16px 0 22px;
+  }
+  .rules b{color:#d9735a}
+
+  /* 地圖 */
+  #sMap{padding:0;justify-content:center;background:#f6f3ec}
+  .mapwrap{position:relative;width:min(100vw,420px,calc(100vh*360/760));aspect-ratio:360/760}
+  .mapwrap svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .maphead{position:absolute;left:0;right:0;top:2.5%;text-align:center;pointer-events:none}
+  .maphead .t1{font-size:clamp(20px,6vw,26px);font-weight:bold;letter-spacing:3px;color:#5e8a3a;text-shadow:2px 2px 0 #fff}
+  .maphead .t2{font-size:13px;color:#7d8f6a;margin-top:4px}
+  .mapfoot{position:absolute;left:0;right:0;bottom:3%;display:flex;justify-content:center}
+  .node{cursor:pointer}
+  .node.lock{cursor:default}
+  .pulse{animation:pulse 1.4s ease-out infinite;transform-box:fill-box;transform-origin:center}
+  @keyframes pulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.55);opacity:0}}
+  .bob{animation:bob 1.2s ease-in-out infinite alternate}
+  @keyframes bob{from{transform:translateY(0)}to{transform:translateY(-6px)}}
+  .drift1{animation:drift 14s ease-in-out infinite alternate}
+  .drift2{animation:drift 19s ease-in-out infinite alternate-reverse}
+  @keyframes drift{from{transform:translateX(-30px)}to{transform:translateX(30px)}}
+  .nudge{animation:nudge .35s}
+  @keyframes nudge{0%,100%{transform:translateX(0)}30%{transform:translateX(-5px)}70%{transform:translateX(5px)}}
+
+  /* 遊戲 */
+  .topbar{width:100%;max-width:420px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .lvname{font-size:22px;font-weight:bold;letter-spacing:2px;color:#d9735a}
+  .diff{display:flex;align-items:center;gap:8px;margin-top:10px;background:#fff;border:2px solid var(--line);border-radius:999px;padding:4px 14px}
+  .diff .dname{font-weight:bold;font-size:14px;letter-spacing:2px}
+  .ddots{display:flex;gap:3px}
+  .ddots i{width:12px;height:6px;border-radius:3px;background:#eadccb}
+  .tip{min-height:46px;margin:8px 0 6px;text-align:center;font-size:15px;color:var(--sub);line-height:1.5;max-width:380px;display:flex;align-items:center}
+  .tip.bad{color:#d0564a;font-weight:bold}
+  .tip.good{color:#4f8f2f;font-weight:bold}
+  .boardwrap{
+    padding:10px;border-radius:26px;background:#a8d07a;
+    box-shadow:0 8px 0 #86b55a, inset 0 0 0 3px #95c267;
+  }
+  .board{position:relative;width:calc(var(--cell)*4);height:calc(var(--cell)*4);border-radius:16px;overflow:hidden}
+  .cell{position:absolute;width:var(--cell);height:var(--cell)}
+  .cell svg{width:100%;height:100%;display:block}
+  .layer{position:absolute;inset:0;pointer-events:none}
+  .house{position:absolute;pointer-events:none;touch-action:none}
+  .house svg{display:block;width:100%;height:100%;overflow:visible}
+  .house .hit{position:absolute;pointer-events:auto;touch-action:none;cursor:grab}
+  .char{position:absolute;width:var(--cell);height:var(--cell);transition:transform .25s}
+  .char svg{width:100%;height:100%;display:block}
+  .char.inside{transform:scale(.56) translateY(6%)}
+  .gh{position:absolute;width:var(--cell);height:var(--cell);border-radius:10px}
+  .gh.ok{background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 3px #fff}
+  .gh.no{background:rgba(224,82,74,.35);box-shadow:inset 0 0 0 3px #e0524a}
+  .hint{position:absolute;width:var(--cell);height:var(--cell);border-radius:10px;
+        box-shadow:inset 0 0 0 4px #ffd166;background:rgba(255,209,102,.35);animation:blink .5s ease-in-out 4 alternate}
+  @keyframes blink{from{opacity:.25}to{opacity:1}}
+  .tray{margin-top:22px;width:100%;max-width:420px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .slot{
+    height:calc(var(--cell)*1.8);border-radius:20px;border:3px dashed var(--line);
+    display:flex;align-items:center;justify-content:center;background:rgba(255,250,243,.7);
+  }
+  .slot .house{position:relative}
+  .slot.flash{animation:blink .5s ease-in-out 4 alternate;border-color:#ffd166}
+  .tools{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;justify-content:center}
+  .floating{position:fixed;z-index:50;pointer-events:none;filter:drop-shadow(0 10px 8px rgba(0,0,0,.25))}
+  .floating svg{width:100%;height:100%;display:block;overflow:visible}
+  .wolf-blow{animation:huff .45s ease-in-out 3}
+  @keyframes huff{0%,100%{transform:scale(1)}50%{transform:scale(1.18) rotate(-6deg)}}
+
+  .modal{position:fixed;inset:0;background:rgba(107,74,58,.35);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}
+  .modal.on{display:flex}
+  .panel{
+    background:var(--card);border:3px solid var(--line);border-radius:28px;padding:24px 22px;
+    text-align:center;max-width:330px;width:100%;box-shadow:0 8px 0 var(--line);
+    animation:pop .35s cubic-bezier(.3,1.6,.6,1);
+  }
+  @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+  .panel h2{color:#d9735a;letter-spacing:3px;font-size:26px;margin:6px 0}
+  .panel p{color:var(--sub);line-height:1.7;margin-bottom:16px}
+  .panel .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .panel svg{width:150px;height:110px}
+</style>
+</head>
+<body>
+
+<!-- 首頁 -->
+<section class="screen on" id="sTitle">
+  <svg class="hero" id="heroArt" viewBox="0 0 340 200"></svg>
+  <h1>三隻小豬蓋房子</h1>
+  <p class="sub">幫小豬們躲進房子裡，別讓大野狼抓到！</p>
+  <div class="rules">
+    <b>怎麼玩</b><br>
+    把下面的房子拖到格子上，點一下房子可以<b>轉方向</b>。<br>
+    每間房子要剛好住<b>一隻小豬</b>，<b>大野狼</b>要留在外面。<br>
+    石頭上不能蓋房子，草地可以。
+  </div>
+  <button class="btn" id="goMap">開始</button>
+</section>
+
+<!-- 森林小徑地圖 -->
+<section class="screen" id="sMap">
+  <div class="mapwrap" id="mapWrap">
+    <svg id="mapSvg" viewBox="0 0 360 760"></svg>
+    <div class="maphead"><div class="t1">森林小徑</div><div class="t2" id="mapProg"></div></div>
+    <div class="mapfoot"><button class="btn ghost small" id="mapHome">回首頁</button></div>
+  </div>
+</section>
+
+<!-- 遊戲 -->
+<section class="screen" id="sGame">
+  <div class="topbar">
+    <button class="btn ghost small" id="backMap">地圖</button>
+    <div class="lvname" id="lvName">第 1 關</div>
+    <button class="btn ghost small" id="resetBtn">重來</button>
+  </div>
+  <div class="diff" id="diff"></div>
+  <div class="tip" id="tip"></div>
+  <div class="boardwrap"><div class="board" id="board"></div></div>
+  <div class="tray" id="tray"></div>
+  <div class="tools"><button class="btn ghost small" id="hintBtn">提示</button></div>
+</section>
+
+<div class="modal" id="winModal">
+  <div class="panel">
+    <svg id="winArt" viewBox="0 0 150 110"></svg>
+    <h2>成功保護小豬！</h2>
+    <p id="winText">大野狼怎麼吹都吹不倒</p>
+    <div class="row">
+      <button class="btn ghost small" id="winMap">地圖</button>
+      <button class="btn" id="winNext">下一關</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* 每關 20 字：難度 1-5 + 16 格（. 空地 G 草 R 石頭 W 野狼 A 帽子豬 B 領結豬 C 眼鏡豬）+ 3 間房子
+   房子：1 一格方 / 2 兩格長 / 3 三格長 / L 三格L / O 四格方 / 4 四格長 */
+const RAW = "1.G...G..AC.W.B..1111..CRRGR.ARRBG.WR2221.R.RRBRCGRRRW.AR2111R..WBRRCR.RR.RA.1121.RAG.RRR.B.CGR.W2223B.R.RW....C..RA.4224W.R..RCG...RA.B.32O2RA...RR.WCBR.R..1233.R..A..C..R...BWOO32.CGR.GAR.RB...RW2333.BGRC.....GW.RA.33O2G.GBCWRR.GAR.RR.22L5.C.RR...RAB.R..W24L3...RCWGBRG.A...GOLL4.WBR...A..G....C1OL1C..WR.GGGB...R.A1143R.BA..W.....CR..1344..C...W.B.....RA44L3RABRC.GRR..G.WG.L314ARR.G..W..CG...B2443CB...RR..A..GRGWL413BC...R..G...GGAW2LO1.R.B.RAWC.R.R...1133.GG.RA..B.W...GCO1O3W.RRRCR.G..A.GBRL331G..CG.R.W.....BA11O3...W..BR..A.CG.R3344B..R..AC.GR..GW.24O5.BA.......C....WL333WG...RBGRCRG.RA.12O1GGRC...WR.RRGBA.1L11.CAR.R.R..RR.W.B22L4B.GR.C..A..WR...2243GRCW.B.........A3334GWR.G.A.R.C.BG..24O2WRCR.B..GRA..RGRLLL4R.W.B.A..C......4332...B..R..RACWGRR4213..RAG....WCRB.RG2LL3W..AG..RR.RCBRGG1L33R.G.A..BRRCR.WGRLL35.R.GA.GG....WCB.24O2..G...RCBGGA.W.R2424.CG.RWG...ARB.GR3343..BRWAR........C14O3B..R.WR.RC..A...L143W....RC.R.B.A...3141WC.R.G....BA.R.G4113RC....WB..G..GA.33O4BC.W....R....A..O2O3.R.AB..CRW......3324WAB.R.R.C...GR.G42L4B....A.W.RRC....2332ARRR.GCB.GR.GW..L335RR.W.C.GR..B..ARL3O5.R.C...RB..AW...3LO4A.GR.G.C.BRR.R.WLL34..R...AW...C.BR.4315.W..R..R.A.CG.B.O424.GAR...BRCRW..R.L434...BRR...C.W.A..44L4RW..B.RRR..CRGA.L311.RARR..WC.RGB.G.2244R...RA.RCGB.G.RWLLO5.GRGBR.A.CG....WLOO3.WGR...ARRC.BG..O222RCR.GGG.A.W.R.RB3322.GWGRCRR.A.B.GR.OLL1R..GARW.CRB..RRR21L4.CR.B.RW..A...R.4243RCBR...A.W.R.GG.3125..BRW....CA....RL4L3...WA.R.G.CR.B..2OO5WA.R.GGRB..CR.G.O3L4R.GB.AR...R...CW1LO3.B.W.GR.GRA.R.C.32O2RA..R.RWGRGCBG.RL3L3G.W..AR..R.RC..B4324CBR...R......ARWL423R...G.B.GR.WAC..2422RGCW.RRG.GARBR.R32L3.....RWGCAR.R..B24L4..GG.WA..GRRBRC.L2O4.RAG......RGCWB.OL43.C.RB.R.RR.A.W..3323BW.G.C..RA......O144R..WGGA..RRGB.CRL414WRB.R.CGG..R.R.AL324GR.BA...G.CRWR.GO413WB..C...A.G.R...12O3...CWRB...ARG...42O3..R..GAR.BG.WRCG2424.RG..AR....CBRWRL431B.W.RG.CA.R.....4112.WA.GGR.B.CR.R.RLLL1.RRGRCWBGRRG.A..11L4R.C.RRB..A...R.WL3O3..R.RARGRC..GWBGL324RW.RC.BA.R..R.RR23L3RG.W.RBRGA..CGR.4223...W.RBR...AC.R.L334..B.R...CWR...A.LL44R.B....AW..C...R14L4RA.BR..R..C..W.R3LL4.ACR..G..BG.W.G.OOL2WRCGRB.RG.A...RGLLL4...R.CRAB.G...W.4422....W.A...BR..C.3344A......GRB.W..RC4134.R...CRA..B..R.WO324...A.WG..RBR.CGR1LO5G..C..B..R.WRA.RLL34W...GGRC.A..GR.BOO23WR..RBRR.GGC.GA.4224WC.R.A.....BG...O413..R..WRBCA...R.RL343.WC.BRR.R..A....OL13.....G..GCA.BW.G1442..W.C....R..GBAG1OO3WB..GGR.RC.AGR..O223.A.BW.R..GCRG..GO314RAR.BG...CRG..RWL323CR.R.BWG...A.R..2333RGB....W.CR.R.A.O331...ACB.RRR.G..W.3114..GB.R..AGC.RRW.LLO4C.RWRR.R.RA.B..G41L3.C...G.WBGR..G.AO442RARW....G..GBRC.O224.R...A.WB.....C.O3O3.RB..G.G..RACWG.O414CR...W....B.R..A4431..BR.C.RR.R.A..W3333.RB..CGR.R..W.GA13O4BR.W..A.GGG.R..C2424.G.R.RAC.BG.WR..24L3A.RRRRGBC.R.G..WL1O2AW.....R.GBC.GRR12O4WR.RRRARB...R..C24L2..R.G.BRCRRA.GWGL424..ARGRBWGR....C.13O1ARR..RC..R.W..BRLL31C..W....RR.B.A..3334..B..CGR.RW...AG44L1.G.CR.RW.BR.RRAR11L3.RC..R.RGB.A.R.W1423...GBR.CRGAG.WRR3234GG.WB......CA.R.OO33WR.G.B..RCG.GRAR1L41.ARW.CR......B.R1314A....R...GBGRCRWLLO3CRRR.RB....RA.W.OL24.WR.CRA........BOLL4.R.WCRA....BR.R.24L3.A....C..W.B..R.4412C..WRG.B...RRA..3334RA..WR...CRB..GGO241.BGR.W.C.A......1143RBR.GGR...CRAGW.12O4.GBRA.C.R.WGG...O212BR...GA.G.CGW...4143GGAR....BC.RGR.WO334G..W.RCA..R..B.G42L1.RB.W.R..C.A.G..4112WRC..A.G.RRG...BLLO1...R.RCRAB.WR.R.3LL3ARRG.RRBGC..R.RW33L2.GRGGA.BR...W.RCO1O5..BRW...GCRR...ALO34..RWCRBR..GR.A.GLL45...W.RG...B.AC.R34L4.C....RWGRB.AR.R4LL3.W.A....GGR.B.C.1441....RA..GRRRGWCB1311.G.RGWRARBRRRC..1121.RBW.GGR.RRCRAGR2214WC...R.B.AR.....O421BRWC....R...A...3231.A.RGRBRRCG.GRW.LL14.R..BR..WC.G...ALO13..A...CRW.GGBG..4434WBC..RRGGRA....GLO14.C...WR.R.RB.ARR2L43RBGR.R.WG..AC..R2344..W....RA.B.RCRRL2L2AR...RCR.GRW.BGGO222..BGWGRG.RA...CR4223CB.RR.ARGGR...W.2134.BWRG.GAC.G..R..3O43CR..R.....RA.BWR12O4GBGR..CR.RGA.WR.1LO3GRRWGA..CRR...RB33L5..BR.C.....WA...L442....RB.R.AGCG.W.31O1R..B.RW.CA......3334RC......B..A..W.4OO5GC.R.G.WAGR.R..B4L34..R...BA.WC...R.32L2B.R.RGCW..R..A.G2243W.....R.A..BC..GO1O4RG.BRCW.GRR..R.AL324W.R.R..BC..R.AG.43L4RABR..G...G.W..CLOL3.G.W.RR.GBCG..A.2245.RW.CA.RGB......2344......CAB.G.R.WR1342R.B.C..RR..AGW..1OO1RAR..R...BW.RC..1225RW.RA..CRGG.R.B.24L3....WRAC.B......1443.R...CW.BR.R.RA.14L4.RBW....RA.RR.C.L331B..R.W..R.C.RA.G1414R.G...WGA.GC.R.B33L4..R.RABW...R.C..OL23..WA.R...B..RR.CLLO4C..G.AG..R.B.W..O3O2W.R.A.B.R.GRC...14O2RGRRRB..AWRCGGR.3LL4RACGW..G..BRG...2OO2BGRRR.AC.GRR.WG.2121.R.GA..G.CBWR.R.3331BRCRRGRAG.G....W1125R.BCGA.....G..W.O345.........WB.AC.R2342W..CB.G.R.R.GRAR12O3RGCRR....B.R.A.W33O5.AG..WRC....GBGR34L3GRARWB..GRR..GCR12L4.RB.WG.G.RG.AR.CL423.G..RACW.R...R.B2242R.R.RB.WRRARC..RL1L4GC.BR...RGA.WR.G33O3AR.C.R..GRGRWRB.OL24.C...G.G...AGRBWLLO4.AC.R.GRGG..WB..OLL3RAGBR.RGG.W..RC.4L14RC..A.G....W..GB2441...C.RB..G.GW.AG3331...GWG.G.R.ACB.R1132...R.CBG.W.G.A..1OO4RA.C.G.GR....BW.L331CA..BR..R...G.W.1121..CW.....BRA....3334BW.AR...GC....GR14O5W.G...A.....BRC.O4L2.GR.GWA.RCRRR..B22L3.G.ARBRR..C.W.R.3325GCG....G..BWA..R44L2...AGRGRWCB.R.RRL323WBG..R...A..C...33O3WRAR...GGCR.BG..24O1AR.RR.BR.RCRGGWG1L14C..AR...G.RRW..B2OL4..AGC.G..R.WRBG.L444R..RC.....BARW.RL3L3.....R.B.CA...W.OO21A...RW.RB..CR.RRL2L5G.W.R.B...CGA..R3LO2..BWRA...R.GCG..3433RAR.G..WB.CRR...O313...CRRRGB.RR.WA.2LL4A.RGWG..G.BC.R.R2O34.W.GR.A.C..RRB..3144CR....R..B.A.RWR4L33...WG.A....RC..BLOO4BRRC.GA..R.R..GWL425..CR.A.W...G.GB.3OO4C...GB....AW.R..33O3B....RRW...C..RA2L11RC.G.G..GRB.A..W3333G.BW..RRA.GC....33O2.WG.BAG..RGR.RC.LL42R..GB.AGR.RCWG.R13O4GCRA..W.GG.B....O2O4..W..C.R...BA..R4333GWBR.CR..GAR.R..O1L1RC...AR.BR....W.2223C.R..B..WR.R..RALL11G.GCRA...R..B.GW3334.C.G.W....R.BAR.23L5.W.C..A..G.R..GBL342.W..A.BR.R..G.C.11O4.RRRR.C..WA....B4L22RARGRGRWRRGB.C.R22L4R.B...R...C..A.W13O5W.GCA.....R...BRL345A..R.RGBGC..G.WR3L43.W.GRARGG....CRB13O3GW..RA...BR.C...1345AR.........B.C.WLOO3W.GC.GG..RA..BR.34L2WR.BC......R.AR.3315.RAR.G..B.R.R.WCO2L2..R...G.G.CABW..4413GR..GC.W.RRGBRA.LL35W....AC.......BR24O5BRC......A....W.LOO1.....G.W.RABRCRR2113C...A..GWRB...R.1O43R.CRW...RB..A..GO333.WR.RCB..G.RRA..LLL2BR.R.RC..RA..R.W3LL3.RB.W..A....R.C.14O2..C.....BWRRRR.A3322A..RBGG.G..WR..C4332.W.B.C.G..A..R..3334.G.GR.CAWB...R.GLLL2..R.WRRBC..RRRAR12L4.C.RAG..R.GB.WR.14L1R.W.GB..G.R.RA.C11O3..BRARW.RRCR....3123..B.W..C.R.RA...O311RBR.R..RG..CAWRGLLL3R..C.AWR.RR...B.L3L4C..R.A.WG.GR..GB4244A...G..RG.B.C.WROLO5.RC..RB.W.A.....2LO3......BWRC....A.1OO5......BRRA..W..C34L3.RC.B...WRA.....O413.BR.R.WA...R.C..L424.WRRB..C...A....LLO4..B..C.R.RA.W.G.LOO4.CR..G.AW..B.R..24O4..RG...CABRR..W.44L4.BR..RW.CR....A.O323RC....BR.R.G.ARWL335GGGRC.A...R..BRWO423RC..R..B...A...W4335C.GGA.....B..RW.44L4.R.WAC.G.G...BGR4132RR..A.WBR.G...CR33L4WBR..GC.RA....G.3142.B.W....G.CG.A..4143RR..ARCBRWR.....2L14..WRR.AG..R..CRB4L13..R.W..BG..G.ARC14O4..BR..RC...AW...4L14...G.R.A..C.BRGW34O3..RR.RB.C.GWRA.RLL33..AR..BRGW.G..C.4333R..BGW.....AC...4432..R..WCBRA.R..R.22L3W...AR.......CRB4314.C.RWG..G.A.B.R.O3O4..CR..G..B..WR.A3433A.G.RR...WRCBR.R31L3.R.GRRC..RWAB...LL33.GR.ARBG.G..RCW.O324...W.B.RC.A...R.14O4RCRB....GRAG.W.G33L4CR.W..RRA..B.RR.L1O1RBC..RR.W..GARGG2114RCW...B..R....GAOL45.R.B...RW.A..C..L4L3.R....BGW.GRRC.A4224CR...ABRR....G.WLL22R..AB......CWG..OOO3.WB.C...G...AG.GOO32.W..A.R.G.C.RG.B3331...GCAW.GB....R.O112GRA...GR..CR.WB.1LL2BGR.RR.A..RR.C.W13L2WRCGG..GBR...A..33O4R...RA..R..BRCW.LLL2C.....R..RB.ARWG2245..RC.ARGW.B..RR.OL22A...GRBG..R.W.RC2334.G..RA..W.B...GCO2O3R.B.R...AWC....RO133RCG.W..A.BRR....O335.R.RG.BCA...RGWGOL23A.R..CRR.W.B...R14L2..RWCGBRR....A..1OO3.CWB.G.R.RRGGA..1LO1.C..GRBR.W....A.11O2AR...RB.RC...W..2O24.WRGG.RCG.BR.A.R32L3G.BR......A.W..C3345B.W.R.RC...R..A.2LO4.W...R.BRAC.G.GR14L4.W...R.A.CBR...GOOL4RA.WC.RG.B......2244.WG..G.CRG..A.RBL4L1A.RRR.GCRR.WB.GG1LL1...BC..A....R.WR3334.RRGRABGR.GC.W..OL25.RRRB.GAC...WG..42L3..CG.WR..A.RGRB.2344....C.W.B..R...AOOL3C.GW....G..BA..R3344..RGGBRWG.RCAR..L411R..AB.RW......C.3335..B.RW....G.CA..LL44B.RG..CG.A..WR..O415BR.....A..CW..G.LOO4......RA.C.RW.B.4LL2..W.R.A.R.C.B...3342C..R...BAR....W.1412C...RRG..AW.BGGR3143R.CWGBR.RR..G.GAOL14...B.R...ARWR.CRL242CG..R.AG.RG..BRW3324WCGGR..AB..G....4332..RCG...BAGWR.R.22O4G.R.C.G..WB.R.RA33L5WGGRR.G.BA.C....2344GWR..BGC.A.GR.R.OLL2W..B.G.RA...C..GO334.BR..A...RCR..RW4122RCGG.RR.GABRWR..L2L4B.R..WRR.GCGARRRL234W.BC.RG.A..R..G.23O2RG.WAR.R.CRB....2231..RB.R...AGC.RGW2222ABR.G..G..CRGW..O144..GCR.BRGRWA....L234BR..G..W.R...RAC23L3......RCBAWR...G4424WG....BRRC.A.R..3L32.RBRGRR.CW.RRGGAL214..W.RB....GC.RAR1343RB....CG.W..GRAR22O4.ACW.....RR...BR2LO2C.AGRW..GB..R..G2OO1...CGR.AR..RB.RW2322RGR.RAWRGRGB.C.R2LL2W.B.GRR.GA...GC.OO12..C.BRRRA...RW.GL223.R.GW.B..RCRGA..O222GRRC..BGWGR.RAR.14L3.A.R.R.GRGBWC..R4223B....RW.A.C.RR.GOL43.C.A..B...W.....3433..GGBA..RG.C..W.4422R.R.GBRAW.R.G.CRL3L1..BC.RW.RA.R.R..2325R.BRGC..R..A.WGGO241.RBW.R....RGACR.3112.RGGRC..A.W.RRBR2123G.....BARC...W..4423.C.RA.R.G...W.GBOO34...B.G.....WGAC.2442..WG..RBCR.R.A..LL22G..G..WRGA.BCR.R2424B....W...AR...C.OLL5BR...AGG.C.....W34O3RWB.C...RR...A.RO235W...RC....BRA.R.L3L5AG.G..CGRB.R.R.W4LL2..ARRW..B.R.C...3324AG.GRRC.R.RWB...3LL2GG.CARRBRW.RG...1231.C...R.RB..AR.RWLLL4R...C.BRARW...G.OL13.R.R.WAR.B.RRRC.L314.RGWRRACB...RGG.14L3RRB.A.GGRR.RW..C2LO3..RC.A.RB.W.....O313..W...R.AGRC.B..LLL3..RR.WBCGGG.A...O225.W..B..R.A....RC42O2.C.AR.G..RW.BG..O333..B...R...AW...C44L3.RRWGACG....RB.R31O3W.B.....GRARRC..3323GRR.WBARGC....G.L1O4.BRW.G.A..RRC...3L33.A.RG.BG...WCRRG3342RWG.AGRRR..CBRRR12L2B....RGRCRRARW..24L3...B.....CW.R.RAO2O4G..W.A.RR..BCG.R4213R.A..BR.GW..C...L334.B.CG..RRAW.R.R.L2O1.RGR.AR..GWBGRC.1311.W.G...RBRRAC.R.1L14C..W....R...AG.B2OO3.C..GR.RARRBW...41L2....B.RCW....RARO323W.AGG.RRB......C14O3...RWR.BAR..C.RG2312RRGRA.WB.CR.RGG.3232.G.WA....BRC.R.G11O2..R.RCRWRA.R..B.LLL4..RRC.BGG.R.WGA.LLO4..RGCB.W...R.RA.1LO4B.W.R...C.....A.OL33RBR.RG...W.GRCRA41L3...C.W...RG..A.B1OO3.G..RG..A.CB.GRWLLL3.A.RW.CB...G..R.3344.B..R......WAC..OLL3B.G.R..RW.C.RAGRLLL4B.....WR.GC..GRA14O2C.G.G.W.AR..R.B.3235....R.B..A..RW.C44L4.WRGB.GC.GRR.A..OL43R.R..CRW.R..AGB.LLO4G..B.AR.WR.C...G2343WRGRGGA.C.RR..B.LLL3BW....R..RCGGA.GO313..A.WC......B...O442.RG.C.R.R..BWA.RLLL5.R.B.C....A...WRL432.B..RRA.C.W.R...2243BR....ARR.CRWR.R13L3..CR..W...GBRA..3344B.R.G..AR.G.C..WOO23RGGW..RRARGB..C.2242ABGG.R....RWGRC.2332.WGCB..RRG.R..RA1233R.GC.G..BR.WAG..1342RRRAB..CRR.W....L122.R.ABR..WRRG..C.OL14R...RARG.C..WRGB2LO2RB.WGGRCG.....AR2334.RR.WBCG..A...G.2O33.R..RAGC..G.WBG.33O4...WRA..C.R...BRO324R.A.B.R...C..WR.23O2.AR.RG.BRC.R.R.WLLL1GA.W..C...R.G..BO113RWG.BGC....A...G4431RB.GCRAG....GW..3334B.R...C.RAR..RGW1243A.G.WB.C...R.RG.4O12W.......R.CGB.RA22O3R..R.RB.CR.A.WRR2334WRC.RB....A...G.4324..W.A...C.R.B...23O5.CGG..RB.G.RARW.4324WGCG...RB...RGA.3OO3B.R.GRGG..W.AC..2334RB..WRC........A42O1..W.C...ARBRG...O113RRBRAW...R..RC..2L34..BR.W.A...R..C.24L4...WRC.G.RR.GARBL1O5RC....B.GG..A..WLO43.B.R.G.AR..C..W.4333W....GGGRACB.R..4243R.R..BC.....W.A.3OO3RG..WBR.G.RA.C.R2LO2.RR.RGAB.GR..C.W33L3B....RRRR.CG.A.WL334W......CGRB.R.A.O324C..GG.B.RAR.W...LOO5G.GB.G.CA..WRR..34L4R...BRAC..GW...GL412R..GARRCRG.WB...2133.....BR.WA.C...R2OO2...CRW.GB.A...R.33O4.GW.RCRA..B...RR3325.CR..B.AR..W....2LO3W....BAG...C..RR4333....A..RRR.CGBRWOL24CGR.R.ARG..WRGB.32O3G.R.W.AC.RG...B.O224RWGA.CB..RR.....L241..R.GWAR.RRC.BRR1123BRGRW..GC..GR..A1343.W.....R...CAB..33O4.RAW...GG.CB..G.33L4.G..A.GGCR..WB..4L11.BRGRRRC.RW...A.11L1GBRAWRRR.RCRG.R.1125.G.W..B.G.GARC.RO423...R.GRB.RG.WACG1232RBRG..W..GRRC..ALL34....RB..RAC..R.W14L3..B.RC..RR..A.W.4223W.C.AR....RB....31O4B..GRR.W.A..GRGCOL44GRC.WRG.R.ARRBGR3L24W..R..GABCRGR...L3L4.C...RR.WB.AGRGG1LO2R...CWR..RBR...A3314R..R..C.ARG..W.B14O1R.R.AWC..BG.G..G1144GBCRR...G..AW...32O4RA....CG....WBR.33O2R.CGG.RAW..RGBR.1331WGRBG..R.RA...CR1131..A..R..WR..BC..11O3CRBR...R.WRA..R.1L43A.G.RW.RBG.CR..G2345.B....R.WC.RA...O324R.C..RRGABGW.G..O3L2CG..RWRG.AB.RRRR32L1R.C.BG.W.RGG.A..11O1G.R.RCRB.RRR..AW22L3A.R..G...W....CB44L2.WR..ABRR..RC...4LL3RGARG.W.RB.RRC.R13L2WGR..CA....G.R.B3344.AGRRG.RC.WBRR.RL313.R.R.CRAB.W.....O314.AR.GWGG.R.CB.R.LL42.R.R..GCRAR.BW.G1234R...BA.W......C.4423.GG..RW.RA.GC..B4313GAW.C......R..RB21O1RC....RG..AW..BR3334.CGRA.B.GWGR....4LL3R.A.B.....R.RC.W1345.....RC.R..ABGGW2344R.G.RC.W.RBGARG.23L3R.RRRCAGGRW...GB42L3.G.BGW.R.C.A.G..OO34AG.CG.R.GB...R.WLO44..WG.CRBR...A...OLL3BW...G...AR...CR1O34W...RB....AC...R3O33GW...G....G..ABCL4L2......WBG..RA..CO112B....GARRC....W.3334......RCGA.RBW..4314A.RW.R...CB.....2332..AR.R.RR.BWC...LLL1.RRB.AR.WG..RCR.2223.A.GB.W.R.RC.R.R2245.WG...B..CR.G.GA43O3.RWGRGCRBG..R.A.LLL4.R..WB..RAG.G..COLL4.C..RRG....AGBWRLLO3...R...CRBRRW..ALL34..A..G.C..R.BWGR34O4GRW..A.GR..BR.CR2344..A.GRC....BW...14O3..R......CAB.W..3343ARW.RR.R.CB.GR.GO214B.W..G.R.CA...RRLOO2CR.G..BR.R.R.RAW2LL3RB..CR..R....W.AO214.RGA.C.R..BRG.W.LL32RRGRBWC.GRGR.RA.2LL3B.GCRRW.GRR.RAG.23L3..ARRB.WC.RGG..G2335BA....C.R....R.W2342CG..BRRG.GAR.WR.2244.RB....GWA.C.R..O411RG..CB...R.WGA..3332A.G.W..R...BRCRR2242...G.GRCRRBRA.RWL213..B...RW.G.ACRRR33L4R.....BW..R.AC..3243.WBCR....A.G....O443WR..RC...GB.A.R.2424RG.AWC.R..RB.G.R1242RGBGA.G.R..CW...4143C..GGRBRRG.A..WR14L5......B..ARW.R.CL145.R.B.AR.C.GG...WL3O3RC.RWRA....G.GB.1432.C..R.GWBR.A.G..2OO3..W....CRGAGRG.B3343..RR.C.BG.R.RARWOLL1.R.BW..CA....GGG4113R.GWRCR....BA.RRLLO3WA.R....GB.R.CG.4134.....RRCB.G.W.A.24O3.G.C.W.A.BGR.G..2434A.R..RG.C..GB.W.14L2R......WA.C.R.B.3O31.CARRR.G..RR.WB.L225..RRA.C.R..RWBG.L425WR.ARGB.G.R..C.G3LO4..R...BRGWC...GA4L15R.R..BAWC.....R.2344C..W.BR.......A.2OO4RCR.W.GGR..ARB..3423.GBRCA.RG.R.RW..2332R.RABRGC.W.R....3213..RW.CG...AB....3OO4..B.AC......R.W.L4L4A...GBW.R.C...RRL4L3W..C.BA...R..R..1332GRRGA.RCR.R...BWL3L4..GWRG.A....BRC.34L4....C.....AWG.B.2445ARW...BG...RRC..O3L4..C...WR.G.BA.GR24O1.BGR...AWC.....R3335..WRAR...C...GGB4O34.A..RRCB....W.GR33L3..G...CABR.R..W.O143..BR.....WC..AR.31O4GG.W.B.RC.A.R...34O3G...G.BRC...W..A4333B..GCR.GWR..GRAR1L45.A.WCGG.RG.....BOL35B.R..C..WGA...R.OL32.W...RGRRRCABG.G2L22....BG...RWA.CRR22O3RC.B...W..A....ROO13A.C..RR......W.BLO43B.R..G.AGRGRWRC.41L2WBRR.G.CG.AR..G.2243.R...B.AW.....CR3345AG.RC.G....BGW..24O3C.......B.WR.R.A4325R.B.R.RW.GC.A..R3LO3..CR.W...GBR...A3434.R..B..RR..CW.A.33L5...G.A..WC.R..BR3241..C.RGWRA.GR.RBGLLL2RC....W.B.GARG.GOO12....C..RBR.A.W.R22O4CRW..RB.G..A..R.L3L2..GWBR.A.GRR..CRL333.GB...WG.RARR..C41L4W..GRC...GBRRG.A4324..W..CRGBR.AG..R3243R.WGCR....A...BR4214C...WR...AB.R...L432.......BRC.GA.W.1444R.R..ACR...B.W..O223R..GC.ARRG.GRBRWLLL3W.GGA..R.C..RGB.3341R.....W...A.B.C.1414....RBGGC..WR..AL412..G..R.WARCG.BRR22L3.RR..A.RGCW.RGBG3LL5.GBGWR....RCARR.2LO4..R......CAWG.BG34L3CGBR.R...G.AWG.R22O3RC..R..RRBAGR..WLLL4A.BW..GR..GC....2442RRAGGC..RRBRWRG.3LL5R..RWCGA.B.R..GGLLO4R.R..A...CB.W.R.LLO4..A..C..R.RB.W..O413.R.AGC..WRBR....22O3.G.C.RGGRARRW..BL415RC....BGW.AR.GGROL34A.R.WRB....R.CG.13O4.......RAW.BR.C.4315AR.C.G..W..RRGB.OL34...B....AW.CR...OOL4GW....G.C..A..BR2OO4C....R..RB.AW.R.O321B..GR.R.WRAR..RC1121..R..RC.WB.R.R.A1132.R.B.CA......G.WO1O5..WC.....G.A.B.R2341...C..RGBRA..R.WLLL3WRCA.........B..O332RGB.RWR..CGA.RRRL3L4..BWRC...R..GR.A14L3BG.GG.A.CR.....W1442BW..RGC...R....A1343RBRW.R.CR...A.GG12O4RGRWRBA.C..R.RR.2L32CA.R..R..RBW.R..LL35.RAR...RWB.C.R..2LO4WG..GA....BR..C.4434..CBA......G..RW3341....W.BR..ACGR..O113.....CW..BRA.R..24O3R.C..B....AR.W..3O32.G.G.W..R.AR.BRC1LL4GWG.C......ARRB.4345B..R..A..C.RW...LOO4.W.GR.CRAR.B..RR3214.WRGAGCR.R..R.B.32O4.R.GW.AR.B..C.R.2334B...G.GRCWAR..R.2LO3G.WBRCRG.RA..RGR23L4RGBR.....AR..WC.LL33B...R..WC.R.R.A.43L4RGCR.R.WR.BG.ARG23L4RC....BRW..RGRARL331..ARRRW..CRGGRBR11L4R.BR...W.CG.ARG.O332CW.R.RRA.RB..GGR22L3...B..ARRC.....W22O5.R.R.GB.CG...WA.OOL4WRA.....GC..G..B4OO3..BR.R.C.A...W..O223.A.RRR..BCGRRRW.1233.AR...B.R...C.W.2OO4RCR...W.B....A.R3L44C..R.AR..W...R.B4233...BRW.GAR...C.R31O4.W.G.RB.RC.RR.RAO1L2W..C...R.A...B..4423B.A.R.GR..RC.W..12O4C...W.A..BR.R..G41O2RA.R.R.W..CR..BRL332.WB.R.AR.CG.RR..2LL3.G.G.RRWRCBGA...2315..WRRR.A.B.C.R..2OL2AGC.RRWG..R...GBLL12RR..CA...G.W...B2O44...BRC.WRA...G..O425..CW..G..A.B....4LO4.G.B..ACG.GW....41O3B..A.W.R.....C..14O3GA.G..WGRCRRR.B.34L3R.W...C.A.B....RO331B...R.WRCRGA.GGR2244GB..C..W.R.R.R.AO423.RGRA.RBRRW....CL423...G.W..A....BRC2442RA.GGR..WCR.R.GBLL42WRAG..R...B..C..O2O1A.RR..RCRW...RB.3112GB.GRWR.CR...RAR2244A.B........CRW..4OO4GC.BW.....AG.GR.3444.AR.....WG.CBG.R4314.BG..RCW...R.A..44L2...R.RCR.RABW.G.LL24WG.GRBR.G..C..A.14O2W.R....R.CAB.R.G1333.AW......C...R.B3312..GCG.RG..A.B.RW3333RBGW.R..GCAG...R2OO5WR.GB.CA.R.....RL342....ACWRR..B...R2243.W...G..A..RBRC.13O4..B..CR.R.GR..WA2O11CW.GG.RGRRBRARR.1123...B.RC.RA..W...4423.C.A.GW.G...B..R4431.B.G.RCR.AR.WR..2224.A..RRG.CG.GRWB.2LO3...GRR..BRC.GGWAL423...CARWRB.....GG4222.C...RW..R.GRA.BLL42R.C..WGB.AR.RR.GL332..A.RR...BR.R.CW1LO3.R..BRWR...A.CRR41L4C.GB.....WA...R.2442AWC..R.R.R..GRBR3LL5G.A....RG.W.CB.R3LO3B....A.CW.RGGG.RO413GB.RGC.W...A.R..3O33G...WRR.RA.RGCBGL213....CR.A....RB.WO1O1..WB.G.A...RG.RC1124RG.C..RG..B.WAG.4335BW.R.GCGA.....R.L4L3GRR.RCA.WRG...RB4214...ABW.R.CR.....3O24W..ARRGGB..CR.G.OOL3.W..RRR.BA.C.R..L413.CG..G.RRA.B.R.W2244....C...WBG.R.A.4332.BR.RR...CRGGRWA14L4RGG.A.BR.RC..RGWOL11RC.G.WR.RGA.GBRR1LL3.......CW..A.BR.O414RW.AG..CB....GG.24O2.G..R..A...BCG.W33O4A....WB.G.C.....O344A..R.W.....C..B.L444.CW.GR.RG..AGB..2OO1.......RWR.C.BA.1134RG....WG.RA.B.GC2341.R.RGA.CW..RG..B1O13.G..G..A.RC.B.RW3343.....CR..A..G.BW14O1.C.R.WG..AGRR.BG3333W.CR.BR.R.AR....O225..G.ARCGBR.G.W..L412CA..R....W.B....1334G..W.C.RGRGBAR.R2O34RC.G...GW.ARB...4O33..B..W..AR....C.4415.GBR..GA..C.G..WOLL3RRA..R.RB.G..CRWL413.R....BR..AW..CR3LL4.R...A.BR.GRC.W.13O2.B....RRRCA..WR.4LL1ARBRRG.RGRGWRCR.L112..BGR.W..AC.RR..OLL3.RBG..GRAC.WR.RGLLL5....R.BRCA....W.OL31.G..WBR.GA.CR.GR1O13B.RCG....R.WRAR.1LO4B..R...AW.R..C..1O43RA.RRBG.G..WRCGRO324B.G.W...A.R...C.42O4.G..C..BRA...GW.3OO2..RA.WC.R...BR..1344.BR.R.W.C....RA.L414C..RRG.WGA..B.R.4223GR..RA.BC....W..4314..BARGR..C...RWG2LL4.BR.R.RA...R.CW.L314.GRW..C.RB..A...O245W...R.B.RC..A..R4233..AR..B.R.C...W.4334.A.R..W..RBG.C..4L32GB....C.G..WRAG.OOO2.W....RA..C...BR4221.B..RR...A.R.WC.LLL3RARGRGG.C..WR.B.3324RW.G..BCA..RRGR.23O3...ACR.GRB...RW.LL44WGA.RC...R.GB.G.1LO4B....C....RWRAR.44L2R.C...AG.B..WG.G1443RA...G..RCW.GB..L4L4GC.RAGB.....R.WG3O44GA...G..B.W...C.O442GA.WRB..CG.G....3331G..A..R.WCB.....11O2..G.BW..GGC.A.R.1OO3....W..G.C..R.BAO222B.W..C..R..GA...LLL5..CWA.G..GR..GBRL432.A...W.....B.C.RO1O3G.G.B.R...ACGR.W33O4G..G..C.W.RABG.RL2O3W....GRG.B.A..CR4224.GCWGGR...AR.B..32O1ARBR...GG..W.RCR2244.CRWRG..A.....B.O412.C.R.RB.WG..G.AR33O3...ARB...WG.RC..O335..W.R.A....RB..C33L4.RWG.A.R.RR.C.GBL422...A...CGGW...BR4414.C.WG....RAR..BRL2O2..RB.RCR.W.G.GAR2134C.R.R.A....WR.B.3323RRWRA.B.RRR...CRL322RAW.RCR.G...RBG.1224.W..R.A..B..CR.G2423R.W..C.R.R...A.B13O5.BGG.RC.R.A....WLO45....G.BRG.CGWARR24L5.CRG.G.BG..RWA.RL3O3.CWARRR.RB..R.R.24L4..C.W..BA.RGRR.R4LL4.WC.G.GG..RA.R.B23L3R.WGRA..RB..C..GL333RB.W..C..RRA....4224.AR....C.RGW.B..34L3RRG..BA.RR.CW.RR2LL3RCG.AGG..W.R.R.B3243.R..RB.W.RCR...A41L3...B....AWGC....4OO3GG..R..WCRAB.R..1LL4RWRR.BA.RGRR..CGL241.G....G..WC.B..A11O3..A.R.B...W..C..1443CRR...G..WBR.A..4LL1....RACRG...GWGB11O2AG...B...R.GW.RCO334WBR......RGC.AGR3OL2G....CBGW..G..AROOO4WC.....G..A....B2OO4.CB.W.R...GA..G.4324RB.WRG...RA.C..G4312G...BR.A.....W.C1OO3.G....RAB.GCRW..3234..W...G..GA.BC.G3444.A.....R.RCGBW.R3LO1.AGRR.C..BRW....O111.G.RRCWB.R.RRAR.1123.RBW.R......G.AC1LO3.B..WGR..A.C.RGG1O41G.RACGR.W..RGBR.1132..RAR...B.W...RC22O4..BRWG.ACG......O344.W.RARC..G.BR.GGOL34G.RRB..CGAR.W.R.OLL3AR.WG.CRR..BG..R2144..BGRRC..R.RARW.24L1....CWGA..G..GRB1142B..C...R.GRG.W.A33L3.WR.AGB........C1443....GGW.AG.BC..RO334AG.RCG...WGR.R.B3421.C.RWR..GBRA.R.R3LL3.RAW...R...BC..RLL44......RR.CB.AR.WLL24.....RGBWA....C.O421.RGRGRC.BRWAGRR.L113..W....AR..B.C.RO413..B.....RCR.W.A.O414....CR.AR.B....W4322GRAR.GR.....BRCW4123.W....RRG.GB.CA.2244.RRCRBRR....W.A.21O2.B.A....W...RC.G1142RWGRBR.AGRRR..CG24L2.WRGGACRRG.RRBR.22L4..R.B..W.C....AR3443.RGWRCGRA..B.G.R22O4R.CRW....B.R.RGA13O4G.BRG.AWCG.R....2342B.R.RW..GR..RAC.3214.GR..ARWCRRG.RB.L423.R.RA..C..WRRB..1O31RB.R..WACRG..GG.3314R.GCB.AR.RW.....23L2..R.R.B.ACRW.R..13L5RA.W......CR.B..OL43.AR..BRWR...GC.GLL43.ABG.RG..R..CRW.2LO4W...G..GC.A.RB..O3O1ARRCR..R.WR...BR2114.WBRC........R.AO431..AWGRR.RB..GRRC11L3C....R.RWRA.RB.G3LL3WG.C..GR....B..AO333..BR....CW...RAROL41.GR.GRA.RCRGBW..1213G.CBRWRGA...RG..3L43R.CW.....RA...RBO313.AR.G..GB..WGR.C2244ARGWG....BC.RRRRLL32AC..GR.....G.BRW22O4..R..WBRC...A...2344W..C..R...BRA...LLO2.RA....C..B...W.1442R...A.WGR.BC..R.4LL4....C.BWA.R..G..LOO4G.....CWRBR.A...2342.R.RRA.CR..RBR.W2212.A...GW.RBR...CR4224CRR.G.AW.BR....GL413GGW.A.G..R.B.C.RO3O3.RA..RR.RCW.BG..2412..W.GGR.ARBR.RCG2L12..R..CWARBRRRGG.OL24.....BR.AWR...CR14L3RB...W...A..C...44L3..RAG.G.RCB..GW.O412BRRW.R.ARG.RRCGGLL22WBGR.R.ARR..C.R.23L1.R.W.BRR.AC..RR.LLL2R.ARWRGGB.RC.R.GLL33..CWRA..G.BGGRRRLLL4...W.BR.......AC4315AG.C..RR.B.WGR..3O22G.RGRCAR..RWB...O214.A..CR....W..B..O414...WGARG.C....BR4131.AR.BR.C.......W11O5.W.C...GBA....G.OOL3..GWBA.G.GC...R.44O2BRW....RRR.A.G.C2325.BRRR.CG..RR.A.WOL21RR.R.B.C.RRW..A.LL41WB....G..CRG..A.4113A.R..C...W.RGR.B4311W..C.RB....R..A.11O3...GRC...RAWB..GO411AR.W..RCGG..RBR.LLL3.W.CBAR.G.......4LL4....RC.W..B.A...O442W.RGR.C..BG..GRAOO11RCRB.R.RWRAR..R.1124..B.AGR.RC..W.GG24O1.ARGR.C..RWGGBR.3111.BRA.R.R.W..RCR.1213..A....B.R...WCRL443A.....R..CBRWRG.3324CRBR...R.GA.W.G.L334RRCRB....G..GARW33L3...WB..RAR.C....13O3BG..RG..AC...GW.LLL3W...R..R.R.AB.CR13L3RB...GWAGR...CRG33L2..W..RA.B.R...RCO223.CRR..GBGRA.GW..14O2..AC.WR.G......B33L5BG.R..A..R.RWRCRLO24GR...WBRCR.GRG.AOL13B..RRW...G.ARC..4221GRW.CR..RR...ABR11L4CRW..G.G..B.GAR.O341R...ARWGR..RGRCB2111.R.CBGWR...GRARG3311BAC.RGG...R.WG..3114CGGRRRBRA..GWR..23L3W...CAR.R..R.RBG13L2R.AWB.R.RGRC...G2234.ARC...GW..RRB..3L32.C...R.RBRA..R.W4LL3A.R....B.C.WR...O414R...B...RRW.A.GC34L4GCRRWR.BRA...RR.23L2W.ARG.RCG.B....G3314C.A........BW...4344RR...C.RBRA..RWRL324C.RWR......A.BR.3323...RG..CG.AGWRB.22O1.RARR.R.B.WGRC..1221W.R.C.RBRA..RG..LLL2CG.A..RGRBRWR..GLLO3..RAWR...CRR.B..2L44A.GRGB..CR.WG...2344C.G..A.R...BWG.G3444.C....B..ARW.R..4L44A..G.R.RGWC...GBL445ARBR...GW.CG...GLL35GGRR.AC...GRBRW.34L2.R..RA.W.CG.R.RBLLL1.RAGCRW.R.G.BR..2122C..WRGRR.ARGRRRBL323...AGWC..RG..BR.O132..CBA.R.R....W..3323....GWC.R..B.A..1443.A.RWR..RBC.....3L32B..RR..AG.W.G..C1142.BR...ARRC...W..3315.CG.W.BRA.R.R..G2L44C...GGBA...RGW..33L3..W.RAR.RC.B...R1LO3A...B..RWGCR..R.4314.B.R..AG...WGCRG4313WRAG.RRRB...RRCGOL23R.W.GR.BA.CR.RGRLL35.RG.G.B.RARGW.C.42L3AR.C.B...R....W.L2L1...CR.RRRBAGW.R.L114A...RCR...B.WGG.O223.RG..AC.BGGW....1445R...C..R.B.AGGWR24L3.A.WRRBR.C...R..14L4RC.G..B.AWRGRG..4214.B.R..R..RWA.C..3OL3G.WB.....A...RC.3343B.RC....A..W....2OO2G.W.G.C..RARBR..33L4R.G.G....A.BC..W4O34..RACG..WRB...R.24O2GRW....BRCG.ARG.3131WR.RRGARRBR.CRG.11L3G.GC..AWR.B.G.R.31O3WR.RGB.A..CR..R.O315A.R.W.B.C.......LOO2.....W...A.RCR.B2244.RWGA.RGRCB..RG.1LO3..AR....WBC.....OO14A.RC..G...G..BWR44L5..ARC.RGG.R.WG.BOL31RWR..RBAC......R3334.WGRR...CRRB.A..1423RC...GGBRARR.RGW2232RB..GC.R.GRA.WG.33L1GW.G.BR.RACRGR..2212WC....RG.GAR.B.R3333..RCBRGG..A.W...4O14..BRGG.W..C.R..AO434...RA.C.G.B.RW..3OO2..CR.G..BR.RRWGAO221GGC..RW.A.BG..R.11O2.WRB..C.AR..RG.G3334.A.B.RG.G...RCW.4231.R.GCB.......WRAO114R.W.BG.A...RRC.R3LL2.G.R.RBRC..RGWARLL44AGRG..RR.BRCW.R.13L3.CRWRBGR..RA....L314.RBG.AR...R.WGC.3LO2.RRRGBA...WRCR..LL24..G.GBC.WR...A.G3O41BG..R..A..GWRC.G3333....A.CW..R.RRB.31O4RR..BCA.R..GW...2142.B.....CRAGGW..G4414ARGG...B..CW.R.RLOL3.BRGR.R.A..W.C.RL335C.RG.B.W.A......3LO3AWRR..B.GG.C...G1444..RWAC.R.B..R...OL32.GBRR.C.WG.GR.ARO333B.WC.AG.GR.....G4413.AW.....R.GBC..R14O4W..GRACB.......GL443C..W.AR.GRGR.RB.4LL4AR...R.R..CB.W.G2LL4.W.....RB..C.A.G2OO4...GCG.W....RBA.LOO1G..A...BRC....WR3331CRA...R.BW......3114A..BG....CWG....OO34.RARWR.....BCG.G44L3R.C.A...RRBR..WG2324RA.W.CR......B.RO312.RA...CRG..B.WR.L1L5WC...RR.G.AGBR.GOL33.B.R..CAW.R.G..G13O2.R...C.RRRA.B.WRLL13G...RGRB.RA.CW..4224.....AB..RC...W.2OO4B.R.R.GRG....AWCL233WRR..A..RRB.G.RCL314.RG..BCR.GARWR..3LL3.RB.RG.WC.ARRR.RLL24C.W.GB.R..G.R..AO435..RWGBGR..R.C.RA32O3RWGG..RACR.R.B.G2242..A.W..GGB.RR..C4143..A.C.R...W...B.1441....RC.RGWBA.GRG2224...CGARRRB.W.RG.L1O4R...C.RA.BR....W13O3G.R.AB..R.R..W.C4LL3.B..RWGGGA.RR.C.4LL3RB.C.AR..R....W.23L5RCWGAG...G..R.B.3LL2.W...R.R.AR.C.RB4224G..BGC..A.WRR...14O4....WRRRBGC.A.G.32L4GB.R..AG.W.G.C.R3344.BRGGG.WA...R..COOL4GRR..ACBW....GR.3241C.R.RW....R...BA2333B.R.R..GRA..WGCR1244GA..C..G.R.W.RBRO424.C....B.GWA...R.2444.RBR.W..A.C.RR..23O3....R..ARBR.W.C.1OL3RA.BCG.R.W.G..G.12O1GRWGBRR.RGCA..RRL224.W.R..R.G..BA.C.O433..RW.BAR....C...O3O3CB....R..R.GG.WA4L44..GC.RR.AGBWR.R.L424.R..C.....R.WBA.1LO4B.WG....GC.AR..R41O4.GC..AR.BGW.R...OLL3WR..C...A..G.RRB4LL5GR.A.WG.R.C..R.BLL33G..ARRGWC...R.BRLL42RBRR.GA.GWRC.G..2LL2GG..C.B..WR.RAR.3133.C.RR.G.A.B...GWOO34RAGG....RCRB..RWOL31.R..GAR.WRR..RBC1221....GR.CAW...R.B1414..RG..CGBARWR..G2342...RR.RAB.R.RC.W1232..BC...W.RR..A..1142AG.R.R.BW.G....CO145WR....B..CGGAGR.L435W....A...B..C..RL4L3.G...B.WR.A.C...4142....RCW.AR.B....2243CRR.....ARBG.W.G2323R...BR...AC...RW2334.W.RRGCRBAG.G...3LL4..ARB...R.R.WCR.2343...W.A.GCRGRRR.B2333AC.WG.GR..RB.G..O423RRR...ARBCGRRGW.2322RGB..R..A.W..C.GO412RAWC..G....RB..R1344.B..G....GAWCR.G4422RAR.RGGWR.C.RB.GLLL5WG.RR..C.RA..B.R24L3B.......WCR...A.22O3.CG.G..RBWRAR...3232...A....R.B.C.RW4113W...GAR.CB.GRR..LL22GWC..A.R..R....B3314WG..C...AR.R...B2343GB.A.GW....RC...41O4.W..B......RRAC.33L2.R.R.GBRG..GAWCRLLL3..BGG.RCW...GRARLL32..W.RRC...BRA.R.2325GGCRB...R....WAGOOL5.RBRAG...CGW..RG3LO4.....BR..AGGCWR.24L1A.W.....BR...C..1142.R.RRGBGAWGCR.RRLL15....W....A...CRB34L5.ACW..G.B..G..R.4LO3C...B.RA..WR....32O4A.B.GG..RG.W.RCRO324R..R.RW.CRGAG.B.24L3..GG...RWCAB.R..2433..GG..B.RA.R.RWCO133W.R.R..RBGAG...C41O2WRA...B.R...C..R2244G.AGB.RW..RC..R.LL22.AGRWRGC...RRB.G2334.AG....C.B.R.W..OO34..CRAG...R.BW.RR3243R.GBC.G.W.RGRAR.2LO3WRCRBRG.G.AR.G..3OL2W.RRC.GBRARRR.G.LL21...B.AW..R....CR33O3.R...C......W.ABO442..W..CRR.RB....AO315W....GB.G.RGRARC4LO2RBWAR..RR.G..C.GLO12RB..R....RCWA.R.LLL2.WG.B..G.ACG..R.O1O3.R..WB...A.C.R..13O3.....CWR.RGABRGR1LO4..CR...A.B.RW.G.34O2A.WG..B..R..RC..3332..R.RCA..W.B...R3324..C.B.W....RR..AOL44RA.RCG.B..RR...WL433.R.B.CRR.A.WR...22O5.A.....WRR..CB..14L2A.R.WGCRB..G..G.2245G.A.CW...B.R..RGOL42..W..A..BGCGR.R.3335.AR.R.....C.RBW.OLL2.R.GRB.RRA.C..W.LLL5R.W.RC.R..A.R..B43L4.C......W....RAB4434R.G..WR.A..C..B.34O4.RRRA..C...RWGRB1LO4C.R..BG.....AW.GLO12..W.CRG.AR.G.GBR3224.W.....A...C..BR24O3.W..A...RRRCB...L3L2R.C.R.RG....AB.WO315..RR.C.BG.GRGA.WLOO4.W.AR.G.B.R...C.O423WG.R..RBGC..RA.G22O3W.BR..R.R..CGARR14L4.....BWG..R.R.AC2333RCGW....A.RG..BG2OO2...WGRCARB.RG..G1244...RG..CR..A.B.W33L4R.AGGG....W.BC..24O2RRBRC..W...R.RARLL33.G...CRGRA.WB.R.1LO4...AR.C.B.R..RW.OL42.A..C.R.....RWBG1413.WA.RC...R....B.22O3.R.RRARB.RG.W..CL133.B...A.....WC.R.44O4.CRB.GW.A.G..RG.2443.R.GGARW..CRBRG.O213RR...BC..R.AGGWR3L31.BR.CRGWR..GGRA.1313..GBRCG..RRW..AR2243.GC....RA..BWGRG33O4.B..A.G.R...WGGC3442C..RRG..BGRARW..3233W..GBR..RCRA.GR.14L3..G.CRG.AG..WB..12O5RR.GGB.ARG...WCROLL4..WCGBGRAR......12O2...A.G.CGWR.RGBR3324...R.W...RCAG..B2344R..A..W...R..C.BLL42G..W..GA.RBC...R2214...GA.RWGR.BR.CR13L4.BGGW...R.A..CR.4OL3AC....GG.RBGW...O1O1....W...RB...C.A3334.CBGWGG.A..R.R..L4L5RCG.RG.AGBRRRR.WL324..RWRA...R.C..B.2O43G...GBRA.GRCW..R2144BG..RW.C.G.RAG..OL41RB..RRA...R.CW..1134..GABR..W....RC.LOO2GGAW..G..RRBC.R.LLL2.R.AG...RWR.C.BG3222BRC.A.R.RG.W....1LL3GGRRRCRAW.R...BG2LL5.ARRR.W....B..C.O3L4C..RR..WRGB.A..RLL43.W.A.GBGC.RR..G.3412.RAWCG.G..GB...R1OO3..W.BR.R.R.AG..CLL43.RGRW.ACB.......LOL1RC...AR.R.W.BR..3114.CW..R.A.B......OO22RW..C..G.GRRRAGB1LL5B..R...R.A.CR.RWL411..R..RCB.R.R.WA.L114..GWC..GR.B..AG.O4O2..RG...B.WRA.CRGLL21RB...WG.RA.G...C3333.C.WRRRR.GA.B..RLO14.A...RB...RWRCRG42L1.B.W.....CAG.G.G3334.....BRR...AWGGC1343R...B....G.AWGC.OO13B....G.WRC.G.RGAOO14.R.RR.BR...CAR.W23L3AR...CRBGR.R..W.4212BCR...R.GGAR..RW2241WC.GA.R.RRBR....2232..R.AGB.WRG.GC..1OO4..C....G...BRA.W3443W.RGB.G..CAGRR..3325....G.C..W..RBAR14L4AR..W.BG.RCR....O125RG.A.R..BG.W..C.34O5.CGA....W..R.RBROL33RGRRCRBGG.R..A.W1OL1RB.G.CR..RGW.RAR2234B.CR.R.G....A.WGOLL3.W.CR....AB.RR..L444.B.WR.G..RG..AC.OOL4.W.RR.CRR.B..ARR23L5..A..RG..CR.R.BWOL22R..W.B.RGARC...GOO24GC.W..AG.G.R.BR.3OO3.BG...CG..ARWR.ROOL2....GRCG..BAW.R.2244GAR.R..GBWCGR.R.1LO3W.C..RRGBR...A.G4L12GG.BAR...WRCR..R2242GRRGB.CRR.RW.RAG22L5.WAR.....C..G.BR3LO1...GBWC...R.RAR.3112B.W..CA.R....R..13O2..CRW.R.B.GG..RA22O1..GBGCR.RA.RW...1133R....C..W.R.AG.B33O2GRC.B.W.GR.AR..G2332.RW.RAGRCB.G.G..2233GWB..R..RA.RGRRC12O5BGG.G.AWR.CR..R.L425RGG..C.WRGB..ARRO2L4.W..RB..G.CAG.RR3LL1.BRG....WCAR.RR.2225C.W.R.....B...ARL3O3G.GA.BR.R.RW.RC.L413.W......CRR..A.BL433.RA.GG..CWRBR.G.1343....B.R....WRCAR3324R..G.RRAG.C.BGW.3L43.CR..B..W.....ARO414.A.R.RBW..R.RC..L233AWGRRC..GR.B...RL311R.CRA...R.WGB...O115....BG.R.GA..CWGO424.B..W.A.G.CR.R..4LL1.....WG.G.R.ARBC11L4.....W..BC..R..A4314A.R.GCR.R.B..WGGO321.B..R.RAW.R.C...LLL3..G.GAR.BGC.W.R.22O3.R.A...W...B.C..2443RG.RG.RCBRG..AWR3212..AC...GGRRW.BG.4115.AGG.W...GC.RB.R43L5....BRWAR.C...G.4LO5W.....CR..GA.B.GOO34A..W...CR.GR..B.43O3...RB...W.RA.CR.O134B.R...ARG....CRWL332GBRG..GRW.AC....4313W.BRA......R..CG1OO3...C...W.RBR.A..4422B...W..R...ARCRR2332R.CBWG.G.R.RRA.G2332.W....AR.C.RR.B.3334BW.CG......G.GRA3243W.BRGC.RG.R..ARG1O31..R.GG.C.AR.GW.B11O2..C....W.RB.A.G.4144G.RWRBCR...RR.A.3LL1...RWRABRC..GR..2223..GG.ARWCR...BRGL412W....G...GB.CAR.3334..R...AWBR....RC4LL4RRBG.C..RGA.W.RGLLO5G.RC.BG...RA..W.24L2.C.RRBW....A..RR3LL1..CGGRG.WRAR...B11O3GB.W.RR...C.G.A.L441W.A....G.R.B.RC.4114WBR..CRRG..AGR..13L5.....R.WCA....B.OL23.G....BW.GAGR..CO415W..R..A.B...R.RC4LL2WRR...A..R..B.RCLLL2C.RBR..R..ARWGR.2311..WG..GA.RCR.RBR1223RCR...R....A.RWB14L5.AR.G.RGC.BR..W.24L2.........R.ABC.WO314...RRCRBGA.R.GW.1O23W.....A..BR..RC.2422.CRG..B.WRARGRG.3LL2B.WARRRG.CGGRR..L313RARG.G.G.RBRC.RWL325.....C......AB.W34O4..BRRR.WA..RCG..2L43....GR.WC...ABG.O134.GB.G.CR.RR..AGW2L41R.AB.WR....R.CGR3114GA.R...C....W.B.2443.R.A.RCG..GRB.RW2333CGGG.RWR.A.BRRRRL423RRCB.A...R...W.GL444.CRG..BWGAR.....2O34A.B....RW....C..LOO3..G..BGW.RGCA...4131C...A......W.BR.3333A......BWRC...R.2442.RCGBGRW.RARG...4223.G.RAR...BR..GWC1344.W..CGRRRGG..BRA32L4R..CRGB..W..GAG.2443..A..B...RCR.W..2442A..RR.B...C....W3343.W.R..A.BC..R.R.33O3C....R.GGB.A..GWOO44G.C.RW..BA.G.RG.2LO3..B..W.AR..R.CR.LL45B.R...C.R..A..W.33L3R..WABR.G.CRG.R.4215..WRG..C..ABG...1LO3G.GC..W.RB..A.R.4143..CGR..BAR.RG.W.2342C...R.RB.W..RA..LL45...WGC..A.BGR..R34O4GR.WCG..RBG.A...O424.RC...GBA.R.W.G.O423G....RWG.A.CRB.GL4L4..A....CGGB..WG.2OO3..A..RCW...B....1LL4B.....A.GW.GRC..2445..GCB.G.W.A.G.RR44L5.R....BGW.AC.GGRL3O4AW.B..C.R.R.....3144WG.GAB.R.GCR.RR.L3L3RR.R.B.CR..AGWGRLLL2B.RRR.ACW.......1334ARRW.RC..B.RR.R.LL22G.....AB.....CW.1OO2....CRBRRR.RA..WLL23..BR..A.W..G.RC.4313.R.RG..CWBA...RG2241....RW..CR..BA..2114.RGRC...A.RBG.WGO3L3....W..CGBA..R..4344BC.RGR..GR.GW.A.23O3GWARRR.GCB...R..L324B..ARR..WG...RC.24L3..RWR.B....AC...3OO5G..GB....C.AW..R43O3.G.BW...A.RCR...2334G...RBWCAGR...G.34L1.CW.R.A..R.R..RB1312.W..G.CR.AR...RB13O2.RB..R.R..WRARC.1LL1..GR..RA.RWRRBCG2115.CR..B.RW.....A.33L2.....RA.CWRBR...2242R.C..RRAG..GRBW.2244..B.AR..RG.W..RC1LO3W..A..RR.C..B.R.O313..GRW..CRGBRRARG13L4.B.RGW..G.A..CR.L332..BW.G.RAGRG..RC2333.GGB...RGARC.W..23O3GGR..A..C.W..G.B4OO5.A..C..B...RRW.G2435G.W.C....A.G.RBR23O3GR.A..R..BWRCRG.14L4AG.W..CR......RB33L3R..G.G.WB...GAC.3443C....RR...B..AWROLL2.W.CBR..R.....AR4224.RC.....W.B...A.3O44BR...CR.G.R.GA.WL324.W..RGRCA....B.G4L42.W..B....CRG..A.O114G.BRAR.....C..W.O424....CR...BW....AO311R..AC.RRRRRW..B.L112.A..G...RRW.CB..3415.R.A.CG.R.W.B..R2435WR...B.GRCGA..RGOL14R.WG.BC...R.RGAG31O2GA...RR.RC..WGB.LLL5AR....B.W.CRG.G.LOO4A....W..RB.C.R.R1OL4RG....B.AGW..CG.2443R......CBWG...RA2331.G..R..RB.RA.CW.1132W..A...RRC.R.RBGLLL4R.B...A.C...W...3OO5.RR.RBCG....WGAROL25GBRR.A.C.G.GW..R3LO2WA...RB.C.......3334AR...GC.GW.B...R4423GR.BRWAR.CGG.RR.31L3RAR...B.C.RRG..W33L3.B.W....CG..GRA.4434.C.R..RB.RGWGRGA1L32RC.R.W..GBGR.G.A2333....A...C.W.R.BR2243RC.W.GG....GRBA.O2O4.WGB.G.R.A...C..L442RB...RRCG.GW..GA4221GAC...BRGRW.G...3114..RGB..ACGRRRRW.2LO1CRG.AWR.....GRB.3114.GC.G.R.W.A.BG..24O4A..R...C..BR...WOL42.....R..BCRRWGRA2125RG...W.CB.AR....L332B...R.R.CRRAW..RL213G.RRW..A.BRR.C..L1L4.RB..A.C..R....WO324.RWGRCBGA....G..2141.GCW.RARR.R.BRG.2112..R..W.BARRRR.CR22L1....W.G.ARGRB.RC1125A..GGGRC.....BRWOL44.A....RWR....CB.LOO4.R.R..A...C.B.RWLLO5.G....C.AGB.W.RGLOO3.W..BC..R...R.A.2242.BC.GWR...GG...A2244..G..R.B.RA.W.GC1344.GBGCW..GAR.R...23O4RRC..A.B.WGR.G..24L2.WGBGR.G.CA...R.33O1C.R.GR.ARBRRWRG.L1L1..WA..BGRC..GR..O114.R.CRA...WBR.R..1LO5RA.RR.C.B.GW....OLL4R.G..CG..W..A.B.14O4WA...G.R.RC....BO424.R.R.A.B.G.RC..WO233RCRG.R.GWRA..BRGO211B....A.RR..WC...3332.GC.GW..A..RB.RG1142RBG..RRCWARGR.R.L214G...WRC.A..GRBGR23O4.WG...R..A..CRB.O325..AR.B...R.C.W.R2342BC...R...AR.GGGW2244.B.C.GRG.RARGW..OLL5A..RR..B.C.R.GWGOL31....RGRBAG...W.C3314RRC.AR....B...RW3LO4BW.....CR....RA.23O3.AR.G..W.R.CRB..31O2.R..C..G....RAWBLLL3W.G.GB..A.....C.4444W...R.CAB..R.G..2O43G.R..CB.W.RRGGARL413R...CA....WB...R33O4.R.C.WRR.A..BR..24L3ARB.GRC....R.GW.LL11RA..GR.WRC.G..BR3333RGCR..RRGWRA.B..23L2C...R..AW...R..B3345.GCRB..R..AW...G4L31CW....A...RBRG.R1145.A.W..B.C...R...O432RAR..GGW...C.GRB1LL3R.R.WB.RRACR...RLL21BGGAR.W.C...R...LLL1.GG.W.RAGRCR..BR1225..CGWG.RBGAR....OLO3GWRG...CR.AR.BGRO313..AR.CG..R...BRW2243.RARBWR..GC.R.G.1243..B.R.RWRA.CG.GRLL43A....RCRWRB...RR2LL1.RR..CB.R...AR.W1135RARW..R.C.BRGRGRL321RA..BGW.CG.GR...2224...W......CAB.R.34O4.R....BRC.G..AGW4433.R....CRB..A.W.ROLL2.GCR.W.R.R.BA.RR33L4GA.G..RWRB.G...COLO4..R.RA.RGB.W..CGO322.G..RGA...BR..WC3314...CRAR...BR...W4LL4R..WA..C..R..BRR3O23..GW.ARRG.RB.C.GOO21..GGRARCWRBR.G.RLLL4.W...RCRB....A..O414....C.WA.B.R....L441.G.....CBAR.WR.R3333R..BG..A.WG..GCR4333.RCRRG..WAG..RB.LLL4R.AG..B..R.C..GW34L3A.B.R..C.W.....RL331BR.R..WA...GRCR.LLL2RAGWR.RB.RRGG..CL414CA...R....GWBGG.2OL3.RAW.GG.C.RGB...2343B.RA.W.G.CRR....2423B.G..G..WARGR..C14O5.G.C..BGGA..W.R.OLL3W.GCR.GA.BRRRR..L223..R...CRA.GWG.RB1334.R.A.GR...W..C.B3LL5.AG.RG.GW.C..B..LOO5G..RR.A.C..BR..WL3L2.........GGBWAC.11O3.C.G...G.RBAGWR.4LL2....RG.BWG.CA.G.4114.R..BW..ARG...C.14L3.RCW..AR.....RB.O312RAW....C...RB...4412...C.RW..B.A.R..41O3..CRG.RAW..RRBR.1L33.R.A.BG.W.C..R..1OO2.AR..R.BC......W1OO3RB...RCWGAGRRR.G14L5A..R..CGRB.R...WOOL2B.....R.G..RCWARL333..RR......BC.A.W4314...B..W...A.G.CR4425R...G..AB.C.RWR.3LO3G.RG.CG.BRRW..AR22O2..G...W...AB.C.R3333..W..C.RGGBAGRR.OL15R.W.A..GGCBR..R.L432.CGG.R..RBRWGR.A4212WR.RRRA..BC.R..RLLL3.R.AR.R.BC.....WO313W..C.R.A..G..RB.1344W.B.R..C.AG.RR..44L2GRRC.AR.BR..W...L313.AGRCW.R.RBR..GR33L2GB.....W.GC..A..4443..G.CRA...WBR...31O5.GC.A.GWRRBRG...O322G..C..R.BRA.W.RRL333AG..B..R...W.CG.44O3G..RR.BW.CA.RR..LOL5W.B..A.....C..RRLO45CR.B..W..AG....R43O1..R.G..AWB.RCRG.O112R.WC.......RBA..2242...R..RB..CGARW.LL12AG.C....BR.W...GOO14G..R.W..R.C.B..A2345AR.R..W....CGGB.3LO4..RB...WR.GC.AG.1LO2AGW.GR...GRC.BRR33L4R.R..CB..G..AGW.O422.R..RGBWGCGARR.RLLL3..G.W.R..B.AG.CR31O4.RC.GG.AW....BRRL334.W...BR..C.A....2OO3.GW..GR..GA.RCB.2LL2A.RRR..CB...WR..3LL3WG.RRC.BRR.R.AR.2LL3GB.W..R...R...CA1LO4.RB.A.GG..RW.C.R3OO4.AC.BR.R.R.G..GW23L2RA.R.W......CR.B3323.GR.RARBWG.....CLL42W.G.AGB...RG..CR3OO2.G.R..WB..RGA.CR3222RW.CB...G....RA.3332RWRRGB.AGRRR..CGL422W......GG.R.ACBG2243A.G....WB.G.R.RCLO35WGCR.B.RG.....A.OOL2..R..WRCA.B.R.RRL334RR...BA..WG....C44L4.G.RBCARR.GR.RRW3L23CRA..B..RGGW..G.3233.CRB....A.W.G...4OO4..GAB....CR....W3OO4.C.GRA..RG.R.WBR3L43.RC..B.RR...AG.WO222.WCB..G.....A.RG2443.G.AG..RRCRW.GBR3LL3G.RC.R.WGB.RGR.A3214RCG....BGARW.R..23O4.W...BRARR.G.RC.42L2.....RBGGR.CGAWR3323RRBRG...CRA.RW..1322..AR.WR.GCB..R..31O3.GAC.R...RG..BW.4LL3...RR.WB..C.A.R.2334..RBG.G.A..WC...LO43...C.BR.R....WRA4LL3CB...R.G.RAR.WR.4324.R.CB.GRGA..R.W.LL41RW..A.RCR..RBR..1224.G.GWGBAR.R.RC.R3OL3RA.RGRG.C...W.RB1243W.R..B..C.RG.GGA33O4W..B.G.RC..GGAR.23O3.G...BR..RCAW...O423.BGGAW....C...R.4141..BR.GCWR.AR..R.2334RR.BC.GG.AGW....O333W.G.G.RA..RCB..GLL33A....CGW..BRRRRG4335.R...ARCW.G.GB..OL44GC.ARG.R.W....RBO213RCW.R.G....AB...LOO5..A.G.C..B...RGW43O4.RCW...RRR...B.A2LO3C.R..WAB......RR4232GRG..BRA..C..WG.1OO3BR..G..R....RWAC2343A.W.GRGCB..G....LOO4GRGRR.CRB....W.AOLL5W.A.G..RRBC.....LOO3.BR.GA.W.R.....C3O14..AR.BR...CGWG.G1342GRG.ABRWRG.....CO132CRG.RR.GBGARWRR.12L4...R..C.RAWB..G.3O13......G..AR.W.CB3323.A..WR.C.R.RB...13O3.W.C.BA........RO434R..B.AR...GRWRC.OLL3.AC...R....RW..B3LO1W....R.ARCR.B.RR1131.C.W..BG..A...R.11O3...CRAR...R.WRBR1243RA.RWG.B..RR.CGR33L5AR...BR....C.W.G23O2G..W..ARGRRC.BR.22O1B...WCR..R....AGO113W....G...G.C.BA.O443.W..R.A..RC.B...3141BA.W.RGGRRR..C..L114RGW.A.R.B..G...C4LO5WC.R.B.G....R.AG4322A.RR.RBCWG......33L4.WR..RGC..G.BRGAOL33....BWG...GC.G.A1444...AGCG..GBR.W..3444GGRWA.G...CRBR..4LL3.ARR.RGC..B..WGRLL34.B..G..WR..CA...4245.A.WB..RRGC.....O245..CR.A..B...WRG.4LO3..ARWG....GBC.GR3343CA..W...G...B...O144WAR.RR...B...RCGOL14GRCWB..A........24O1...G..RAWRGCRGB.1132BRCR.AR.....W...1223C.AGWR....BR.RR.LL23CR...RWRRG.BRAR.3213.AWB..C..R......O224R.C...RBRA..W.RG4LL4GCRGR..WG..B...A4LL4W.R.GCAR..R..B..1LO2WRBRRARCR..G.R..31L3...B...G..G.RACW22O3W.B.GR...C....A.O443B.R.....A...C..W1343....GRB.GA....CWO144RBR.R....WCA..G.L4L3..W.R...AC...RBR1L34R..ABGR.G.R...CW1LO3..RGARBC.R..W...14L2WG.RAR...G.CB.R.O314....W..A.RC....B33L2.RC....A.W.G..RB2424C.R.A.R..BRG.W.G13L3R.BRA...G..G.CRW1OO3...B..W.A.R...CR34O2.CR.RRRRRGGABR.WL213.G..R.R.G.B.ACW.2422CR.R..RA...R.WBR2133BRRA..GG.CR.R.GW13O2.W..B.A.....G..C4443RCR..A.RW...RBR.3213B.GWG.RC.G...A..2444.CR..GA....W..B.4241GBGA..R..WRC....O115.R.RA.CW..BR.R..OL24C.G..R...A..RRBWL334..G...AW..C..BR.4LL3RAR.GGCRWR..G..B3LL4..CWR.R..B..A.RG4321.RC.....B.RWA.R.3113....R..AC..GBW..41O2RGWGB.RRRCA..RR.LL15.GCW.GR..A.....B4LL1B.RW.G..RR.A.C.R1132.B.A....W.C..R..1443BRG..R...C.G..WA14O3G.RB.RAG.C.W.G..3O13...C....ARRBR.W.22O1RW..C.GRBRRA...R11L2.C....GA..G.W.BROOO5...C...G.GA...WBO422RAR..R.R.WBRC.R.12L5.GAR.CG...W.RB.RO321W.RRR.B.AR.C.G..3313R.ARR.B.R.CR.R.W23L4B....GWRGARC.RG.O325GRC.W...AR.....BLL43R..BGG.C.R...ARW34L5..RB.W.GAC......O4L3.W.RB.RA..G.RC..33O1...CARG.R..RGBWG1133GG.CG...WRAR..B.LL14..R.BRG...CWA...23O4.GG.WRR.B.A...CG14L2W.RCR...B.R.RRAR1233RB...RA...R.WC..L333GRBR.R...AWG.GRC2LO3.B..R.AG..CW....3343R..W.CBGA.....RGO144.BRR...ACRRRG..W2LO3.R.CRA.GW....RBRLLL3WRA.G..RRBGRRGC.13O2B..A..W.G.CG..GROO14.....RB..ARC..W.42O2A...R.W..BR.R..CLLL4..R..CBRAG..W...32O3...AGB.W..CR..R.O144.RCR....WBRRG.RAL311.RA.CRRRW.B.GRR.11L4.BR.GW.CAR..R...L413CG.GWR.RGRA.R.B.43L4ARCW.R...B.GGR..4233R..R....CWBARGR.3232CR..GW.....B..A.4443..CG..RRW.B..R.A4323..ARGW..GCRB.R..2332.RAGRGRR.BGWRC..LL23R.AR....G.CWG.B.O433.GRW.RCB.A.G.R..3233RB.GWRRR.AGCRG.R3LL5RRW..C..A..B...RLLO1RBRG......W..RAC2123...R..A.R.RCBGW.2335A..G.C.RW..B.RR.L433WRCR...G..BR...A2242...R..A.B.CRR.W.22O4.C..B.A.G...GGW.OO42.R...G..WA....BC3334.A...RBWRC.RR.R.3L24WR.R.RC...RGA.B.LLO3RW.CA..R.R....B.LLO3W..GGCR.B.A.RGR.2244R.A.BG..G.RWRCG.OO25R...A..WGGB.C.GRL4O3.WRR..A.BRR..CR.LL24.G.RB..C..A....W4332...WRB..RARR..GC2233.WR.RB.GRACR...RL224.R.RB..CR.RAW...L323BC.R..GA....WG..4333....BRGR.A.C.W..LLO2B..WRRC..AR.R.R.3LL4....G..B..ARCRGWLLL3RW..A.RR...BCG..33L4RWGABR........C.4424..BRRC.WR...GRRALL35..CB..RW.A.G....4L12.G.AWR.B...RR.CG3324ARWBGG.GC.R.R...L3L5W.B.RGG.C....A..L4O2G.WGRAR..CRB.G.R22O4WR.G..C.AG.BG...OO43BGRGG.C...AR.WR.O222RRBGCG.RWGRR.RA.LL11.G..RC.R.W..R.BA3114.GAC..W..G.....B1LO2.RGA.B..C....R.W3332GRRA.CR.B...R..W2242G.R.CRAG.RBWR.RG3213..GG...GC.RWRBA.3412..RBW.G..C.AG..R1OO2B.C.R.R.A...W..G4223WR.A...CRB......14O3..GW.GC.RRR..BA.42L2.A.R..WC....B..G2OO3G...CGRG.B....AW2442WR..GARBR.RG.G.C33L5G..GRA.B.CW..R..L4O4...WC..AR.R.G..B34L3.BC...W....A...R41O4.G.G.B.W.A..GCR.1341RCR..W.RRARB.R..1212..BRRG..C...AR.W1334.CGWGGBRRAR...R.LO13GR...B.ACRW...GG2445.G...C..B.A.R..W34O1GGW.RB..R.A.R.C.3335.RARWC..R.G...B.2LO2R..B..R..RAW.G.C4314.R.RW.CR..AB..GG2LO4AGRR...BRCW.RGRG2LO1CR.ABW......R.G.1133RB..R.RWR.GAC...LLO4.A.WR..C..B...R.O413.R..WB.RC...RA..2333...CG...GW...AB.OO15R..BRCG...A.WG..34O3...CRB..GWR.R.AR1344.R.WC....GR..BA.L432GG..ARCR.G..RRBW2234.GW..RRG..CRABG.4322RC..B....A.WR...3335R.WR.G..B.C....A2434R.GGCRGB.W....A.4421ARR.GRBGWGR..RCR1224.R.G.WCGRBRAGR.RL123...AR.CRB.R.R..W2LL5.R.R..CR.AB...RW2LO4....R.CGRBA.WRGR2LO2GRB..RRRC..ARW.RLL22GR..CARG..W.RRB.2234B...R....G.W..AC13O3R..CB.GRA..G..WG2244.CG.GRBGW..A....14O4R..GBG.WRACGR..RLL34.RCW.AR.G...B.G.13O3.A.BGRC.W.R.....4225C...R....B...A.W1LO2GCW.RGR.BRGR.RA.LL23...GBRC...RW.A.GOO23...BRCW..R..AR..3225.G.C.R.G.BAR...WOL43..ACW..GB...R...4423.BR......W...C.A14O4.R.W..B.CGRR.A..1LO3....WC....A..R.B1443..RA.W..C.B.....2OO2..CA....GRR.GBWG3325G..A.RB.....RCRWO3L2..RWG.CA..R.B...33O2...A.W..C......B4444RGGCG.WR..A.B.R.2342WGRRRR.AC.GG.B..LLL5GRBGG.C.A.W.....3LO4..B.C..RWA......4334..W...RA..CRB...3242WG......RACGGRRB4222..RB.R..CWA...R.LLL5.CW.R......B..A.43O1RB.A.GR....R.RCWLLL4RBR.W.C.A...R...2L43...BR.C..RAWG..R34L3RA.GB.W.RGCR....32O2.R.B.CWR.G.A.G.R22O4.RBR...R.G.GAC.WLO11..AWGRG.RCR.BR..3114RBRW.GA......C..L4O1W.R.R.A.CB......1144RC...G.GAGB..W.R2OO3GB.RA.R.RW.CG...31O3.GBRG..G..R.WAC.LL42CGARRR..WR.G.BRG22L5R.RCRB...G.GW.AR3LO3.G.W.RR.RCA.B...1234.R....B.RCAW..R.L144...G...CGA.BW...O4O3.WGGR...C.AG...B4142RRG.ACW.G.BR....3132...WGR..RRCRB.AGL312AB.R.R....W.C...3323G..GW..C..GAB.RROLL3.CR..G.B.W....AR3OO5GR.....RGGC.BARWL432A.R.GWBC.G....GR3343.R..B...RRAG..WC33L5RAGRG..BC.RR..GWL433...R.R.AW.RCRBGG3L13G.GRRCWGB.RA.R..3233B..R.RAR.RR..C.W14L1ARCRRB.R.R.W....11L2RARG.GRWRC.RG..BLLL2.C.....W...BA...4443.W..C....AG.BR..1441GG....WB..C...AR1141AR.R..RCRWBG...G1131ACGW.R....GRG..B33L3R.RCRBR.G.W.AR..32L3RBRWGG..CGAR..R.O222.G.C..G.BRRWRA..14L2.A.WRRR..BCR...R3LL4A..R..GW.CRG.B.R2434..RW.CB.AR.R.G..O322..B..RARWR...CR.4223.CA.W........RBR3322GRRRRGA.C.RRB.GWL223..BCA....WR.....4143.AGWR...C..GBR.GO314WR...BRAR......C3OL1.R.RC.GARRBW...RLLL2G.AWGR.RB.C....G1OO4B..R.A.....W...CL442..CGRG.B.G.WR.A.3342W.CR.RR..ABR..RG12O5C..A.W..RG.BG..G3L33.BGRWC....GA.RR.33O4RR.B.RC...R.AW..L423R.RWRB....RRC..AOL21.R..AB.GRR...GWC2423.A.B.G....RCW...2OO2.WC....A....B...4444.BAGRR..W....CRG32L3.RG.BA.G.....CGW1345......B..AR.W.C.OL43C....G.B..W.AR.GO1O4C..R...A.BW..G..14O2.GR..B.WGRA.G.CRO313RA..GCRG.GBW..R.12O4AGR...RBC...GWGR2O43...W.RBA...G..C.O313......RA..CW...B3232RB...R..RRCR.A.W33L3RCW.RR..AGG.R.BG12O3....C.A.W.R....B3OO4RA.....C..WB....4324.AR.CGR..R..WBR.3212RCGWGA....RB....13O3RG..C.RGA.BWRR.RL223.C.....GBR.WAR..L411RAR.GRGWRBRR.RGC2114WGRR.GA..BR..C..OL13..GB..RAR.R.WC..33L3R.ARCRRW..R.GR.B3L24R..GC.RGR.A.GW.BLL44CGG...AR.WB..GR.24O1W..C.RRRBRARRRG.22L2BR.G.R...ARW.C.R2232..CG...W.AR...B.1OO5..WGRG.R.C..B..A24O4..B..A.C.RR.W.G.24O4AG.G.C.G.R...W.BOO24BG......RCG.ARWG1342R...RCW.GA.GRRRBLL23B..WGG...CRA....3OO2B...R.RWRAC..R..1LO2RW...B.GGRGRA.C.LLL4.C.....GAR..GWBG4OO4.RCRR..AB...W..G4325..BR.A.G.R.W...C3LO3....BW.RRGR...AC23L2BR.GR.C..AR.W...O313....C...R.R..WBA14O4...B...RWC...AR.32O4.....W.BCAG.RRR.43L4...WG..G.A.RC..BO423.R.AGCR.WR.G.B.R2334B..R.RA...CRG..WOLL2.C.WR...A...B...4O43....W.RR.BRAG.CRL132GR..CA.R.WBR..R.L413ACG.G..W....G.RB13O3...CR..WA.B..RR.13O3GRGWA..RRR.CGB..OL11........W.RCRA.B2223....G.ACWR.B....23O3.R.....BR.RRWC.A14L1G....RA.B.R.RWGC3132RGG.....CAWR.RGB3231RRC..AWRRBR.RG..L223GBR.C.R.W.....RA2LL3..R..W.B.A.RRC..33L1..R.ARB.R.C..WR.LLL5W...R.AC...R..BR3LO4.G..C.W.A..R.BG.1341.RC...RA.B.GW..R4113.C.RA...R..BW...4335RA....B...RCW.R.2OL2RA...C...R.B..W.3332W.R.RACG...B...RLLL3..RW.C..GRRRB.A.1OL2.WRGG..G..ARBR.C1334.R.CA.R...W...BR3LO3W.RB..RR..AR.C..21O3WAGG...R...C...BO331.W.....RAR.BGCRR2LL3C...GG...G.RWA.B1O41RR.AC..W.RBR...RLLL3.....R.C..GB.A.WO142RW.RC.R..BRA.RGR3223AWG.G.C..R.R.RB.LLO5..WBR...CA......33L3G....W..RCGBAGR.4225..R.WCGAG.GRR.B.4LL4.AB....RW.R.R.CGLL41.....ABR.W.G..CR11O4.R.B.G.C.R..A..WO243....A.BW..R.C...3143.R...BRW..RAC...2244R..W...GGAGRB..C4313RGAGWRRRR.C.GRB.23L4RGCR..W..GBGA..R3L42.C..GGWRRG..B.RA2242.CW..RGR.R.A.B.R2234...A......CWBR..3O32..R..RRBRA.R.WCG12L5CRW...BG.A.RR...LLO2A..WR.R.GC.RRR.BL3L4B...GA.G..G..RWC3441...R.WR.CGABR...3134.RB...C.RA....RW23O4C..B.GR..R.WAR..LL35...R.B.C..AR..W.41L4.GBAWRGR.C....R.14L3AR...GCB.WR..G.R3L34W....R....B.C.A.33O3.....G.C.BW.R.A.OO13CW....AR...B..R.O221.G.R.RBRR.R.CWARL113R.BWCG...RR....A14O2.RRG.A.W.R..C.RBLLL5.G.R.B...W.C..A.34O4C.R....A.B.GGGWR3OO4.GA..R.GB...RWRC3LO4...CA.RRW.BR..R.OL14R...BR...W.AGC.G24O2G....RAB.CW..R..2423GR.R.RCGRRBWAGR.12L4W..C..R.....AB.RL432AR.R.RB...RR.CW.LO11..RCW.RRRRARB...2212BA.R.W...RC.....3235GRWRB..AC...G...41L2R..GWCR.BRR...AR2L24.WR...A.R..C.BRRO322.GB.W...C..GA.R.1444.......R.C.ABR.W4LL5....A...B.GW.RC.O3L3..W...R..A..CRRB44L3..W.B.G.C...RGAGO333...RRC.B.RGR.WAG1234.R..RA.C.B..W...4OL3R.A.GWRBRG.RCGR.3214GRBR.C.GR.W.A.R.4211.RG.RB..A..RRGWC2211.A..C.WG...GRBRG11O5R.R.A.....BRCW.RLL32.RR.GABRC..W...GLLL4C.RAW.....B...R.O414R.G.RARG.W..CRB.2LO1BRC.G...AW......1O14.R..BR..W.AC.RRR23L3.B...CR......A.W43O2G.RAG...C..BGW.RO412.....CR...WGRB.A1333..RCARBG....RWG.O314C.....WRB.GG.RRA24O4R.C..R..A..R.RBWL3O4GGW.RBG.RCA.R...LLO3.RC.BR.A....G.GW14O4R....A.WCR..B...O324..B.R..C..W..A..3444BGWR.......A.RCR3O23RRBRCRG..WRA..R.32L3..B.W..R.R.C...A44L4..BRG...A..GWRC.1343G.CR.R...G.A.BW.1344RBC....G.R.W.A..2344.RB..AG...WC...G14O2CR.B.W..R...AR..21O4..CR..RA..W...B.L413CGRRR.B..G.RG.AWLLL3ARG.GRBWR...GCR.31L4..CR....GBAGWGR.OO21BCW.RG...AGR.R.G1132G....W.B....ACG.3334W.R.GGARRB.G..C.O224R.WG.AR...BG..C.L444WB..A.......R..C4421RRRRAGC.GRR.WBG.LL34..W.R...C....BA.O322...C.R.A.W..R..BO433.W.C.A..RB.R.R..2241WR...RCRBRRG.R.A1LL4.R...B.WR...RCA.24L5..R....BGAG..WCGOOL3...RR.WAB.C..GR.13O3..GRWRRAR.BGGC..1342B.R....R.RCW..AR33L3WR.GGRBCGA.RRRR.32L4.R.GB.AWR.G.RC..O131RBRGRCRG.R..AW..1123.W...RRGC.B...RA1LO3..WC..R...B.A.R.4LL3....R....CR.A.WB2LL5..RRC.B.GA.RWG.G43L5W.GA.BR.....CGGR43L3W.A......GCB.G.R33O2..BG..RCGRARG..W14L4GG.RW.GBRCA..R..23O3.GR.RRGC.BA.WRR.LL23.W..RA.CGR.GGBRR2234.W.CG...A.R....BOO33.B.C....GRAG.GRWO332WGAR..R....G..CB1332.......GGARW.CBG2235.....BR......CAWLL34.RA.GC.RB.RW....3O23.GB...RCW...A...4L44B..RRG...GWC.A..2244R.W...ABC....RR.3O44GG.G.ARRC.RB.WR.L414C..GWRBRG....A..33O3.RGRWA.B...RC...LLL3BRRW..ARGCR.R.RG31L4...CA.RG.RBRW.RG1LO3W.CR......BR...A33O3BRAG.W.RG.RCG.R.24L4RG...A....BW.RGCO413WRR.BC.A..R..R.RL335....C.BW....A..R2342W..G.BC..R.RR.A.O314.W.R..C..AR.B...13O1..RAW...B.RR...C3111..RA.RGRCRBGWGRRL134R.W..R.RA.C.RR.B23L2B.WG....RCAR.R..LLL4RC.R...R.ARBW...3LL2AGR.G.B...RGWRC.2244RRGGA..B.W.R.RCRLL33...A.RB..W..RC..O334.RWGA.RG.CR.RR.B2342GRWG.ARB.R...RCG2242C.RRRG.A.GG..B.W3311RRBRA.R.WGR..RCR1211GB.R.G..AG..WR.C1414CG.BWAGGR.R..R..33L4..B..CR.WR...RA.O424.W.....C.AB...RRO422.BR..RARWRC..R.RLL13.R.W....ACB...R.4333.C.RRBRGR.R.GGAW3L13...A..BG...RC.W.4415.....RA..BW.CG.ROL42...C..R..AW.R.BG11O4....W...B.A....COO24WR.G.AR..CG.RGB.2343.A.RRBR.WG..CGR.L324RAG....CWRBR..R.2LL3R.GGA.RWR.RB.CR.1231A..RRRRB.CGWRRG.11L5A..RG.C...B..W..OOL3AR..G..GRB.RWG.CO321GG.RRAWC.RR..RBR1224..A.GR..R..RCGWB1LO2G.GBRA.RR.CW.RRG3314..RG.ABR...WRG.C14L4.GGCRR.A.B.WRGR.2LL3.RB.G.CR.WGRRGAR23L3RA....GRC.B.RRRWLLL2..G.G.RBCRA....W1342.R.W.C..RAGGGRB.LLL5W...B.A.G.GC...R43O1GAGR.RW.G.R.BRC.L334.B..G...AG..R.WC4425....B.CR.R.A.W..3L44.R..C.G.R.RAWB.R14L3.RG..A.....CW.BR4332R..CGARG.R..BWG.33L4.R..RB.C.....WARL432CRRARB..G.WR..G.13L1G.R...BRGWR.RACR1121...R.RAB.RCR.WR.1123..R...AR.WRC...BL414..B.RC...GGGRA.WOO22.WR.RGCR.ARG.BG.1L43C....RG..B.RW.A.3343WG..R.RBCRR.R.RA12L4....RR.GBGCARG.WL431.CRRRRB.RAR..R.WL114A.R.W..B....C.G.OOL2RRG.C.RBWG.RA.G.L4L5C...G.WB.A.R.R.G34L2A.GRG.G.WRRBRCRR1235C..RW....BA.....4323G.BC..GW.....AR.1344.RBR.....A...C.WLLO4A.G.WB..RC...R..LL22.C...RW.RABR.R.G14L3...C.BGR..A.GWG.4412RWRGCGAR.RR.BG..L314.C.WAR......GRB.24O4GRCW...GRA.B.RG.O222RAB......RGWR.C.2332..C..R.GWGR.A..BOLL2..W.G.CR..ARBR.RL4L1..A..GW.RBGG..C.O115......B..WCA.R..L334...W..B.A..CR...4332.RB.RCR.G.R..RWA3L12RC.WR.RRRR.BAGRR22L2W..R.G....BAGC..1443A..GW...RBR....C4424..CA......WR.RB.LL23ARC.R.RWB.......O213..WC.G.B...R..A.O412G.BW..R.R..GC.A.O224W.AGRC..RB......OLL2GGRB.RG..C...W.A22O4G.B.CR..RGRW..AR23O3R..AR.BR.WR....C4323..GACWGRR....BG.LLO1..RA..GGC..GB.WR1413C..B..W...A.....4OO4..CRBGRWRG...RA.O324...RW.C..ABR.G..LOO2..AR.RB.WRCR.GR.2214..CGR..BAR.GGW..4425R.CW.B..R..A.RRRLL34.R...C.RGG.AG.WBL1O4.G.G.GRAC.R.WB..O424..A..B.R.W..R.C.34O2RG..BRGGWAR...RC14L3G.CG..AR.BR.WR..3413B.GC.RR..WGR.R.A3LL3..G.RA.WB....RC.OOL3...GAW.B..R.R.RC13O2AG...BC..R..WGRG1141..RBCGRGRA.W.R..1134....RA..G.RBC..W1435R.W.CR.B.A..RG.R23O3RR.W.ARR.RB.RCG.L313.CR..B.G.G.WAR..13O3R.R.A.C....B..WR33O3CR..RB.A...RGGGW31O5.G....RA.CRWBG..23O3.R.RA.BCRR..W.R.L333C....R....B.RGWA14O5R...G..AB.....CWOL41..W.RG.ARG.C..BG1413GW..RB..GARG..RCLO33.CG..BWG..ARGR..24O3.RW..CR...A.BR..23O4RWR.AR.GG...R.BC4324R.BR.....GCR.ARWO324...R..G.B.CAW...3O44...RCRA...R..W.B3424RG....W..A.BCG.G2444W.RB....A.CRR...O324RGAWGB...R...C.RL4L4..W.C.ARGB..R...4O14GCWG.BR.R....AR.2LL1RGCR....AR..BW..1134BR.C.G.G...W.A..OO33WBC.R..GAG...G..2443.W...R.RG.B..ACR1LO4..G.WA..RG.B.C.R3OO4A.R...GC.WG..B..44L2RC..RGBRRRRGARW.3213..G...R.B.C..AW.4242...B....C.RAW..R3325...C.A.GBG..RGWR34O3.RB...GC..W.R..A1344W...G..G..CAR..B1344AR..GRB...R.W.GCOL35.CWR..G..GGBAR..4LO4...R.ACR..RBW..R1LO3RR.C.AGR.RBWGG..L144G.W..BGR.RR.A..C4LL4.RC....AW.RB....4L24GR....AGR..W.B.CLOL4R.A.....BGC.W...O334.RBRRGGR.A.RGWCR2LL2RBR..GR.RRG.CGWAL311.GWGRBRCRARR.R..2213.....WA..R...C.B1OO2..A...CG..WBG..R3332B....W..A...RC..1441.R.R....WB.CAGR.3134.R...A....W...CBO434BG...C.RRRAG.WGR33L2W.RRRRB.CG.RR.RALL13RCR..R...BGRWA.R1233...BW...R..CA...OOL2...AR.W.RB.C.RG.LLL1...ARWRGCGB.R.R.LLL4AR...C...RB...W.OL13.G...CG..A.B.RWGOO24RC.BGG....RWG..AOL12B..WR..RG..CA...1OO4.GW.A..G..G..BC.OO45......BWRC.RR.A.32O3..B..A.R.R.R.WC.OLL4W.RARB.....C..R.1LO4..GR..WARB.GCG..2341.GRCWRRR.ABRGRRG1124.CGW.GR.RB..R.RAOL34.A..G.CR.GG.WRRB4312RGAW..GG.R.R.B.C2234R..BG...ARRW.GC.2344BG.AR.C.W..G....O334.W..AG..R.CB.R.GO425RC....BW.G..A..R2O44..C...B..W...RARL443RCR..RAR.W.R...B3214A...RRC..BGR..W.3233R..RB.R.GCGA.WRRL333.BR.GW.G....R.CA2341W.CR.R...R.B.A.RO113.BRAGR.R...W..C.4213..C..BRRR.RAGW..O223.CRR.G.AG.WGBR..13O1.CR.WRRBG..R..AR1314G.A.RR..C.W.G.BR23O3...C......RA.BRW1342GB.RRGG....WA.C.33O5.GA.R.G.RBWG..CRL241G..R..CA.WG...B.1413W.R.ACBRR..R....L214..B..R...C.ARW..OOL2RRGWARCRGBR..R..12L2RRRR.B.A.R.C.W..LLL4B.CG....GWRAR...O431CR..R..BRA....W.1143.R.B..R.RA..R.CW2334RW...RR.BAC.G...O324R...A.RCG.B..W..OLO3W.CA..R.B...GR.G42O4...BR.G.A.GW.G.CO433R.R.RCWGR..ARBRG24L1.GCG.R.RA.W..G.B11O4R...C.RB.ARRRW..L322.....W.RCR.B.GAR3231G...AR...WC..RB.1414.CRW.RR..GB....A13O4.R.R.ARC...GB..WLLO3RBGG.W.R....C.RA23O3G.WGRR.ABRRR.G.CL322.GGG..RRRCB.A.RWL222WA.C.BRGRGR..G..LL12.RCAG.W.G..R.B..1425RGW..C.R..RGAG.B43L5.RGB..G..A.WG.C.O432R.RB.A....C.W.RGOO12R.RWB.C......R.A3333RR.GCBA..G..WG..3244R..AC.BG..R.RW..33L5..ARB.R.G.C.W...2OO2R.W.BRR.G.AR...C3232.AW.R....RBR...CLL23R.B..WG.GA...C.R3343RC..GRB.GWGR.RAR12O2.R...B..ARRCR..WLL13B.A.G......WR..C4314AGB.RWG.R.G..C..O2O3...CRR.WBA.G.RRG24L3R.RCRA..RB..W.R.3LL1..ARB.W.GG..GR.C3335...W.GBC.G..GA..L4O4G.G...C..GRBA..W34O1W.RCRAR.G.RB...R11L5W.G..BRA..R.GG.C3LO3GRA.GR.B..GWRC..2423A..RRRC...R.W.B.3L32....R.BR.W.A..C.3415W.B.AG...CR.R.R.L434.R..GCRA..BRGWR.OL14R..B.C.....RW..A2OO3B..R...C.AR.R.W.3431C.R....W.RB.GA.R1413GG..GC...AW.R.B.L333.B.A.RR......WC.4LL1.RC..RBRGWRA.GGR2113W.AG.GBR.CR.R.R.L331.GW.G...RB...A.C1143RA..BR.C.W......LL24R.BRGR.WR..AC...43L3..C.A.R..W....B.OO12RAB...CR...WGGR.2233A....B.RRC.R.RGW2334...R.RBCA..GR.W.41L3R.W.B..RRC.RRG.A4214G.AR.CW..R.RG.GB21O1...CBR...GRAR.WR1334A.....BR.W.R.R.C34L1.AR.R.RW.G.R.CBRLLL3BRA.R..C..WGGG..41L4..G.R..CB.W..A.R33L4.B.RARC...G.R..W33L4.W..C.RBRRA.....LLO5W..B..R..A.C..R.4LL3...ACW..R.G.B...OL31..W.GRG.AC.BRG..4114.B..GG..C..WRAG.O3O4...WR...A.CB.RG.1O33RW..AGB..RCR.G.R33L5.B...C.W.A....R.OL43C.GWA.R...BRRR.RL3L3.GW.AR.G....BRC.LL33.GGBG..W.R.RCRAR2L45...CRRW.GBAGR.G.3LO4...R..A...WB..CR23O2RA..RW.RC.RBGRR.13L4RGW.GARRRCG....B14L2.ABG....W...CR..4311.WRBCR.RR.RA...R1124WR.B.R...CGR..AG1343.G...C.RGAW.B.G.2334RCRGGG.R.AB...WRLLO2.C..W....R.A..RB1332.GW.BGRC....A...4OO4.B....RAC.WR....44L3...W...CR..A.B.R4335R.AGWG.R....RGCB3LL2..C..R...R.WBA..1O44R.RA.BG.CG.GW...O322...W.R.G.AR..GCB3313WRRGRGC.B.GARRRR2LL3.BR...WR...CA.GR4423A..R...BC.W.....OO34G...GG.C.WARB.R.2342.RRW.BC.RRRRR.A.L324.GBG.R.CW..RA..R3243.AR.RC.....WR.BR31O1.RCA...R..W..BR.1132.R..CGRGRAB.WG.RLLL1..A.R.RRRBRCW.R.1L12RC.A.R......WRB.4224.WB.R.G..ACR..GGOO23.RWRB.C.RR.RA..G3LL3..R..RC.....AWBRO414.RA.W..G...B.C.G4434G.BGCR.G..A.W..ROO33.RA.C.R.RRG..GWB41L4R...A..C..RGRBRWL333RRAGC..R..BG...W1432WRR..G.B.ACR..G.1335WG.RAR.C.RG.G.B.O2L3.BC.R.RWA...RG..1LL5WRA.R..C.B....RRL423.....WA.GR..BRCR4LO2R...A.R.R.CB.WR.2242B....RR.WRC.G.ARLL23..WGRBGRC...RG.A1344W.B.RA......R.CR33O4.WCG.RA....RB.G.23O4G..WBC....A..R..4434RAG..WR.B......C34L4AG..R.BW..GG.CR.33L3.C....A..W.B...RO2O3WC.R.R.B..A.....13O5CGR..BW....AG...3LO2CRRR..A.WBRRR...LL24A....RW.B....C..34O3W.G..BCR..GA...RO221BR.GR.R...AWGRCR2113.....AC...W...BR14O5RW.RB..A.RC...G.L424..R.RBGC.WG...GA42O2R.BR.RC..GR..GAW23L4G.R..WRB...CRA..1OL2WRB...R.C..R.RARLL32.C.GRR....R..WBAL212W....RCGG.R.RGAB3223BAGR...WRGGC....LL31R.W.C..R.BA.....1141GRG.RCRW..BG.RRA11L4W.AC...RR.G..BGG14O4.G.WBG.CGRRR.A.RL423...W.....B.A.RC.O333W..A.RCR.......B4223..RA.RW..C....B.2OO3GCRARR..BG.R.GW.L133.R.A.GWRC.BR.RR.24L5W.R..R.CA.....B.4OL2GW.G....RGCA.BRRO225.C.RR..GAGWB.GR.24L2RAGRC....RBW..RG3232RGB.R.ARW.G.G.CR33O4.CWB...GGRAG..R.4O23.G..R.GABCW..RG.O312G..A..GBW.G.C..R4432G.B.R.AWCRRG....2244.....RB.W.R.RAC.1LO3A..WC...RRRG.GB.33L3..CR.W....A..RBGO321.RGC.RB....W.AR.1131..RBGG.R..G.CWRA2214..B..R...C..RWA.LOO4WG.....A.RC.GBG.44L4.B..W..R..A..C..OO44WGR.A.B.RRG.G.RCO1L1ABRW.R..C..GRR.GL112GW....A..BCRR...1OO2R.BG.ARWC..G...G3333B...RW.RRCA.R..RLL22.W...R..GARGRB.C2241B......R..RAC.W.1145WG..RA....CBG...44L5.C.W.B....R....AOL45B..G.........WCA4LO1.CB.R.AGWR.G..RG1132G....GW.CBARRGR.2142WG....RBRACRG..RLLL3..BG.CG..RGW.A..OO44.GWG..BR.RC..A..23O3.G..R.AW.CB..RR.LL32.R.GRCGRGA.RWR.B3222WRR...C.BA......4112A.B.G.RR...CGWGR22O4RRARB..G.GR.RCW.L232..BA.....W...R.C1143RC.W..R..B...A..O414..G.R.A.C.GRBR.W1L44R...BG..W.AC..GR2344.RCWGG..BG..R..AO432R.C..GRGAWBGR...O311GWB..GRRR..CA.R.1133.R..RARWCGG.G.RBO1L5..CR.A.R..B.W.RGLOL4BRR...C...WRA...LLO2R.BG..GR..W...AC1332...W..R..RA.B.CR2245W.RR.CR..B.A..GRL233C..R...BWR.GRA.GO3O3A.R..B.RGRC..RGWL4L4A....BR.R..CW...O333..GG...C.B.W...A4432..BWC..RR.RA....3L31.B.G.W....R..C.A11O3.G..RBCWG...A...3344R.WCAGRG...RB...23O3.R.WAG...C.RR.BG33O4WBC.....A.GG....34O4W.R..BAG..RG...C2334.RCRRW.RA.....BGL332.B.G..C.G.R..GWAOO13GRAG..W.....CB.R2335RRG..C..R.BA...W24L4.B..WG.RC..ARRR.2LO1C....RR..RARBGW.1LL4.RR.WACR...B....12O3G..BR....CARRWR.4LL2.A..B..C...RR.GW3335..BW....R..AGC..LOO2......AW....B.C.OOO3BG.WR.R..RA.CRRR2L34...GR..R.B.CA.GW3323C.R..RBR.RAR.W..L413RC.R.R..GWARB.RG2L34R...C.A.B....W..O324.G.BCR..G...AWG.LL41G...R.CRB.W.R.A.1314.RWGA..R...BCR..LLO3.RC.W.GBG.RRAR.G2LL4......R.ACBW....L443RAG...R.C..WB...O412AW.RG..B..GRCG..O223R...AG..R...RBWCL335C..WR.....B.RA..4LL5...C.A..RB...WR.OL41..WAR.RRB....RC.3112..GB..W...AG.RGC3332RAGG.RRRR.B.CGRWL223RAR.W.BG...C.GRG3LL4C...W.B.G.RRA...44L1BA..C.R.RW......3114..R...CRB.R..WA.OL13G..C.W.GA...RBR.14O2.WRA..C.....BR..3333.WG.A.RB..C.....1444.RRR.AB...WC....O2L3.CRG..GA.R.WRB..33L3.B..CG.R.WR...AR3343W.CRBR.A.R......33L5R.C..A..W.R..BR.3L43.R.G.A.B.W.....C2OO3.....W..RBCA....2443......BRCRGARWGRO325.GBR.W.A....RC.G3L44R..BGAG.W.C....R4434WB.GGRCG.......AO334R.G.A..CRGBRW..G2OO5A......B.RC.W.R.O434.BG.A..W..C....R4OO3BR.C...R...R..WA1322...C..W.RBR.AR..1341GRCRR.R.B.WGRRAR2113..B.WRCG.GARG.R.L3L3.WG...CGR.RBGARR33L3RARWR...R....C.BLLO4RGCW.BR.A...RR.GL221G..WGR.BRCGR.RRA2214A..RR.CW.B...G..24O3...W..R.RCRA.B..1L44A..RR.C.W.G..RGB4314A...BG....C..WR.OLL3.RB.R.W.....CG.A3323..WGCGG..RB.A..R3414WR...BARR.G..C.G2O23RB...R..GGA.WC.R3O14AR.BGRGR...G.CRW1LO3.....C...A..W..B1444.RC.A...RW.G.RB.O322.RCR.GR...AW.G.B2142GCW..G.RBR.A...RO222..C.GW.RRA...RRB2244.A.R.G.R.GB.CWR.34O1...GRCR..RBR.WRA1123R.AR.C..W..RG.RBO122.RA.W..GG.RCRB.R1331W.R...C..A.R.RB.11O2RRRA.BG.RR..C.W.14L5...WC.RBG...RA..43L3CGR.RW.B.G.G.RA.2243R.W.C.RGRAG..RGBL4L2..R.RCA..RW....B2232..R..RAWGG.RC..B22O3..RGC...GWBRRAGR13O4GW.B....C.R..GAR4314.A..GCGW.....R.B3414.R...ARWR.B...C.43L3R...A.CRRB.....W22O1G...BRW.G.R.A.CGO113WR......BA....C.4333GC.WR...AR....BR3O13C..G.R.G...BWA..4344.A..RR..B..CR..WOL43.R..RBR...RW.CAG12O2AR..........WC.B3432RRRW.A..RB.G..GCLLL5WRB..A....R.C.R.3LO3GWR..B.R.AC.RRR.L325G.W...G.GA...CRBOL42C...B.....A..W.ROO14RA..C.G..BR..R.WL2L3.W....GA..RB.C..O2O3.B.R..R.RC.WRGAR2332....C..BA...W...4OO2G.A..C.R.W.B....OO11W.C..G.A.BRR.R..4112....C.WG....ABGG1141A...B.RR.W..RR.C1134RW..AGR..B....CG33O4RCR..BGWA.G.R...21O4A...G.CR.RBR.W..34L3..G.RB.CAGR.RW.R23O5WGRR.G.B.CA.G.R.4322.R.RCWBG...A..R.LLL2....BCR..W.R..RA14L3...BG.G..CW.RA..OO34....BGRR.ACG.R.WL413RAG..B...CRW....1342G.RC.W....B.A.R.1441RW..ARRR.RCB...R2212R.B.W...G.CRA...4334W.RR...G.BA.G.RC4324R...AR.CR.W..RB.3215W....AR.CGG....B3O42BR....CW....A...3332BRG..G.W...CRA.G4222...G.B...R.CWGA.3332RB.........WAC..O2O5R...B.GGC.AG.RW.OLL2GR..AGWCB.R.R..RLL34WR.G..CRGAR.B...4313G.....BRW..CR.AR3324W...RAC..GB..R.G42O1GRARCB.RRGR.W...11L3R..GRCA.BR.GW..G31L4.W..RB....C..A..LOO4.A...RB.C..RW.RG1342GCR..R.GAR.W..BG4223.R.....CW.RR.BA.L424.RC.AGRW..G...B.OO24B.R.W..C....A...O2O4......A.WB....C.4424BGWG....RRG..CAROL12A.CWRR.RG......B1LO3AG..RRR.GBGCWRRR42L3..BC..RW.GG..RAR3214.B..WR.RGARCR.R.L424R.RRGAGBCR.W...G23L3RRARB...R..WC...4323..W...RBA....R.CO2O3.GBA..R.C....W.G44L4.R.B.A..WCG..GGR42O3.R..RC.B.R.W..AR2324.RCRGW....AR.B.R2334B.G....W..C.R..A4344C..RR....WABG..G4324.RC.B...A..WR.G.LL44C..RG.BR..RWRA..2342.RC.GGRWBR.A.R.RLL15...BGGAGWR..C..RO422BGR..A..RCR.G.GW2244.CG.A....R.R..BWOL42.ARRR..B.WR.RC..L3L3A.G.WBC..GR.....O415......BR....WC.AOL43..A.....WRC.B...4O44..W..B.A....RCR.OLO4C.G..BRRRR.A...W4L23.RRGAG.CWRBG.R.R33L4.GR..ABGRGW.RC..O323.BW.A...GRC...R.14O3.C.RRBRGG...RA.W3LL5..AGR.C.RB..WR..1LO4R..WC...A.B...R.LOO2.AR.GWB..GC....G1142GW..BR.....A..GCLLL3W.A.CR...R...B..33O5....R.A.RCB.W..RLLO4...C.B...GW..RA.O423W..RAG.C...G.BG.4OO3RBR..R.G...WCA..O122.RA.WR.RB.GGRRCG3LL3WBR.....CRAR.R..LL34CR...GW....BA..GO414.RA..G.GR..BC.WGL433.W.....B.RR..ACGL3L2..GC.G.WA......B4443W..G.B..RCA.....OO23GA..RCR..RB.GWR.4123A...GW.GG...BC..34O1.CWA....RBR.....11O1GGR..RA.WRRR.BRC2215..WB.......CGA.RLL42.WA..CRG..GBG..R1413.G..G..CRBRR.W.A2LO3R.R.BCAW.R.G...G23L4B.R.G.R...A..CWG4O25..RW.AG.BRG.GR.C4LO4.R.ACGRRR..GWB..2OL1CB...R.GAG.WR...2221AR..R...R..WBCRG1124.RA..WRG..GCRB..2245..G.RB.A.G.RWRCGLO33WB..CR.R..AR..R.2LL4BA....R...CRW.G.L432AR..R.R.RCB..WRR2L14RG.WRAC..R....BRLO15RRRG.AB.GC.RG..WLOL2.GR..ARWGBG.RRRCLLL4C.R.WR...RARB...L412C.R...A.BRW.....11O3C....W..RGB.A..G4141GGA.RCR.WRR..RBR1224G..BC.G......ARW3OO2..AGRBWR..R.GG.CLL45RA..R.....BWCR..2344.R..CBR...G.WA..L2L5R..G.ARW..CRBG.R4323RBG.A....C.W.R..O334.C.R...B.ARW..G.O435.R....A...WCBGR.OL42.C.R.R.B..AWG...3233RBR.W.G.RR.A.CR.4L22B.G.WR....CG..AR4O12A.R...RG.CBRR..W2244A..R..WCRBG..GR.OLL3GW..B.R..A.CGG..O1O4RA..B....R.WR.C.O234..AGGB..R.WG.RC.13O1CR.GBG.R..WAR.G.1132RA...C.G..R.W.BR22O4RCRG..RG.A.RRB.WL325RC.RW..A.....BRROL32G.W...ARBRC...R.2424...CW....RAB...R1LO1CRR.R.BRGR.R.GWAL111RGRBRC.R.RAR.WR.1L14RCR.RGB.AG.RWRG.3L25WGRGRAGR...CR..B34L2RC.G....WGRBAG.R33O5GGRRGA.B..W.CR..32O3ARWCG.....BR..R.O322W..B...AG...CG.G1443.R....B..W.RC.A.1O42.ARGBR..G.RCWGR.LL12.W..RR..BAR..C..2214.CBR.W.GA....G.G24O4G....AB.RGRGC.RW23O3WC.GB..R.GA.R...4334RR..B..RWRA..C.G33L2A...C...B.R.R..W3324...BAR.RR...W.C.3LL4.R.A.G..RBW..C.R23O2R.R.RCRBR.WRGAR.L223.AR..R..G.B...CW3244.AG.B..RGCW.G...3O43.GGB.WARC..GRR..4LL4A.R.R.B.RC...GRWOLL3RW...CGRB..GRGA.3435...R.B.C...A.WR.32O1W.RBG.RGG..RARCR3222RCR.W..AR..GGBRGLLL1.R..WB..GRAR.CGG2222.WG.R.C.....AB..4111RB.R.RRA..RC..WR1124..A.RCRG.G..RBGW4LL1W...GBR.ACR.R.G.2223RBRRWAR.G...G..C2145G.A.W..RGRCG...BO323A.B......CG...W.4414RG.A.WG..G.BC.R.4324...WRA..R.CR.B..4O21RRA.BRCRR.RGW.G.1121..C.R..AB.RG...W1142CRG...RB..G..A.W33O4.RB...C.W...A.GRL242R.W.GA...B...G.C1OO3..BW..CRAR.R.RR.L331R.B.A...RGW..C.R3334.B.C...R...W.R.A3LL2..A..RBGW.....C.44O2....RCA.GW...B.R2333RBG..WR...AR.C.G31O4..W.B...C.....A.O4O3.R..C.GBWRR...RAOL14.RW.RAG.G.C..B..OO24..R..C....WG.ARBOO24BGR...AW...GCG..34O1..GGCRGRARB.W.RR1LL4.CRBR.R.A.....WR24L5....R.C.A.B.W...23O5GBR...CGWG...A..3O42RAW.R.R..CBR.R.R22L4..C...GR.W..GB.AOOL3.WRC.A.RRB.R.R..1235....WR.C..BR.A..3LO2G.BW.R.C..R....ALL11..BG....A.RCRW..3334.RA.C.R..GWGGBR.4232WR.GR.CRRAR.G.BG3LL3G.ABWG..RC....G.3OO4W....GRA.B.CR.R.OLL1RARGR...BRCWRGRG1224.GC.W....GR.AGB.24O3..CR......WR.B.A2OO4....B..RW.A....COO21RRWRCA.....BG.G.1144.G..RBARC..WRR..3LL3R.A.W..R.R.C.RB.3233..CR.R..BR.AR..WO224.RWGRCGRB....RA.23L4.A...RR...R.GCWB2LO3WCR.AG.RG.B..R.RLLL2CR..GGRB.A.GR.WR4224.G.RW...BRAG...C2243...AW.R..C.....BO4O1..CRAG.BRG...WG.1144.A..R.W..BCRG...42O4.W.GCA......RRB.2343B.G.G..CAW.RRG..2242RA.G...W..CBG...OO11G.R.RWBR.ARC.RR.L113AW.R..RB....C...O314AG..R.WGGCB.RR..OL34R..GRCW..ABR...ROL13C..G..G.R..RW.BA3414.W...BCR..R.R.A.23O3BR.AR.......WCRG12O4......BCG.RGRAW.OL41.GRGCRBR.RA.G.RW1L13...W..RC....BA..14O4CRW....RA.B..RRRL1O4R..RRBCWR.RR..A.24L2A.RR...C.R.RGBW.LLO5..BRW...RA.RR.CRO232.RWRRC.GR.RBRAGRL312WAR.RB.RR.R....C1L43RC....WB..R..A..O412C.GWG....BR.A.RG3335.G.BCRA.RW....RG34L2W.G...C.A..B.RG.OOO1RA..RC...W..R.B.3332R.BWARR.......C.4224...RBGRA...RRRCW13L3..A....R....BW.C4OO4...RW.RBR.A.CGGR12O3.G..RA.R.B.CGW..O312G.W..RRCR.AG.BR.14L1R...RCWGAR.R.GBGLLL2G.C.....AWG..BR.2245.A..W..R.B.CG.R.LOO2W...RCR..GA.B...O1O5CRRR.W.B..A.....L3O4.R..R.C..BRARW.R2LL2.G..GGW.BCR.RRAR2121.CR.AG.....RW..B3334...RR.W..A..C..B24O4.A.W....C.RBR..RLLO3.G....CW..ARB.RG14O3C..R.A..GB.RW..G4334RWRRCRA..B.RGRGGL325.WB.....RA.GRGGCOOL2.GG.ARW.C.R.RRGB4L23.CGRRRA..B..RGRWOL14RW.BAR....C.R.RG34L3G.G.WRA.R.C...B.14O4.R....BGC...WA.G4423.G.GWR.ARB.C.R..LLL1CRBR.GRW.RARG.R.1122..WA.....RC.BR.RLL21.RGAG.RRBRC.RWR.2233GB..CR.....WR.RA2413R....C..RRBWGAR.L313R.C.GBGG..RR.W.A4312BA.....W.RCGG...OO44.W.B...R...C..ARL435..ARR.GC.B.R..W.L3O2..CBR.R.RAR.W.R.14L3..RR.WGCB.GARG..L3L1GRA.R.R.CW..B..G2211.W..B.RC.A.RR...3313...GWA.G.B.G.RCRO224G.G..A..BC.W.R..4324.A...WB.RC...R..4223R.A.C.R...RW.RB.23O3R.ARRRR.CB..R.WG3213.GG..AR..RWGB.RC1LO3AR..B...G.R..WC.12O2.R.WARRRRRGC.B.RL223.RCRGR.GGB.AW...O313BR.....A.C.W.R..1OO3GB...R.RC.AR.GWGLLL2.ACG.....R...BW.2OO4CR.W..ARRRGGG..BLL42....WAR..B.R..GC4313RC..R.W.B....G.A3444.C.WB.......AR..22O5GAR.GCR.W.G...B.LO32GWC.RA..R.B..R.RLLL2.R..RC.G.WRR..AB1223RB.W.CG.R.R.ARG.1LL3GG....BWCRGAR.R.3325.A...R.B..R.W..C34L5..C.A.R....B.W..44L2......R.GR.ACRBW14L3.ARCR....W.R..B.L4L3R..WGR.BCR.RRGAR3214...G..RB..CWA..GO424.B...RRCW..R..A.2343.G.R...CAB.RR..W22O1R.WCRA..RBRG..R.LL42BR..RR.G.A.CW.GR1333G.AB.R..W..GRCG.2444G.R...BR.ARGCGRW14L3.B...C.GW..GA...O444.RC..W.G..B.R..A34O2GAR...GW....BRRC4224A..R.GC..R.B.WRG3345C..RGR.....BW.GA24L3.AR.W..RRCB..R.R2LL3RG.R.BRC..AGGWR.1LO3GBA.....G..WRGC.3OO3.ARW..BR.G.GC...OO23R.A..WRRC.B.G.RGOL31...W.R...BRARCRR2212.GR..C.WG....A.BOOO2.WR...RB...RCRAR31L3RB.....CR..RAGW.33L2.R..WRC.R..AB.RRLLL2...RBRA...RCW...L334GGR..A..C.BRRWRG2O21R.B..G..AG.C..WG4112B.R.G.A.GCR....WOO12CBRR.RA..R.R...W1L44G.R.B.C..A.RR.GWLOO3G.A.WGRCR.G.RBRR3LL2..W.B..R.RC..GRA2243.BRG....RGGRA.WC3212RB..RG...R..A.WC3314.GC...BR.R..G.AWLL35AR.W..R....B.C..OOL5.GRRAGC.RB.W....14L2W.B.R..A...C....3432C.......WR.B.A.ROO32..CRW.RA...G.BR.O334GG.GR..BC..AWRRRLO23BR.A....R..G.C.WLOO4WG.B..R...A.RC..OLL4GRBWRRG.GA..C..R1343.GR.RCRRWGA.BGRRL134WA.R.RB..C......14O5.GR..AG.W..CRBR.24O2...B..AW.GR.RC..3334..W..A...RCRBG.GO422G..AGRBG..CR...W3314.R.R.CR.GR.ABRW.23L5..R.AC..R.B..W..LLO5....WAB......C.R24O3..CGRB....W.A...4412.GG.CRBRRWAR.GR.1224..W...GAB...R..C41O3RR.WBC..GA......41L1WG.GA.RBRRCRG.R.1224.RB.RW.G..GCARR.3424GB.WR..RGRGCRA..2O34G..RBA.C....GRGW34O4RC...A..WB..R.R.L432.R.WGRBG.R.RACG.4LL3.......B..G.AWC.O3O3..B...AR..WC....4132...R..B.AGW.RGRC2241..R.WBG.G.C.ARRGO112R...A.WC....RBG.33O1GGG..R.B.W.R.AC.1144WG.C..R.BRA....G2344...RB.A.GCRWRR.GL333..W.....B.RC.R.A2242..ARB....GRW.CR.3335.A.GW.GB.RR...CR24L2GGA...RW.B.RRRC.LLL2...C..R.GW.GBRARLL34...CR...GRWGAB..2434..R.W.ARRB...C..LL23RC..G..R.ABGW...3OO4B....CA.....R.RW3343.AR.GG..WCR..RGB2425.GRWA.C.R....BRG3LO3.R.WC.R.AB...R..L2L4..BR.A....C..W..4423..B.WR.RC..GR.RA4LL4...R.GARW.B.G.CR3LL3W.CB.AR...G...G.32O3BR...CR...W....A4412B...RR.CRA.GWR..O223W.RRRRC....AB..R3324AG..R.B.R.R..CW.LLO4...CB..WGA..R...2OO4..RAGWRRB.C.G.R.12O2R..GCWG......BRA1433.B.RRRG.RRCWAG..3L33....B...WC....AR3433.G.WA...RB...CR.O311BG.RWR.GC.RA.R.G33L1RR...ARBRGCGW.R.LLL4.A.W..RC.G..B.G.LOO5R.R..C..RR.BA..W3OL4WGB....R.G.AG.CRO431..CR..W...RAGR.B3222RRGB.ARGR.R.G.CWL333.AR..GRBCWR....G1LO4R.CWA....BG.G.G.3OO3R..B...G.AW.C...1445.G..R..RGCBGA.RWL424BC..G.G...R.WGA.4324.CG.....RGB.GWA.4312BRC.GR.RG.R.GRAW13L3ARGB.C.G.R..G..W14O3B.RW......RA.C..33O5.....RA.W.C.B.RROL23.RARB......CW...OO24....G.RBG.A..C.WL4L4RCG..GA.WGRR...B2OL3.WC....BG....A..1OO4C.GGW.G..R.B.AR.OL35..W..C....BR.AR.23O2...G.RW.R.G.ACGBO414.B..C..G.R.RW.RA4L14.R.WGRC.R.A.B.G.L432.GGB..ARW.R.C.RG2242WRCR...BARG...G.LLL3.G..BGRRWRC.G..A2O33R.A.W.RG..BG.C..O413R.RGCA.W.GG...BR4222RRR.ACGR.WRBGG..23L4G...CA.R.GGBW.R.24O3..RW.RB...AR.CR.2O13RG...A.GCG.BR.W.3341BG...ARGRR.WG.CR3315..B.A..RRGR..CWG34L1..RRCWB..ARRRR..22L2AG..R.C.G.R.RGBW3234....A.RW...C.B.R44L3.CB...R.W..RR.A.4LL4GRAWBR..R..R..C.2LO4...WA.....RB.CR.33O5...R.GBR.CR.WGA.42L4..RRG..ARB.WC...33L4..GB.WCR...RA...44L4..RWR..B.RA.C.RR23L1..RRGRCARBRR..W.1214R..WGAG.....CBG.OO23.BW....R.RRARC..1LO3.B.G......RCR.AW33L4....G.AW.G..RCB.LOO1..R.....W...BCA.1143.B...RA.W..RC..GO223GR.G.C..A..BG.W.OO13...R.B...WRCRA..2425RBR.G..C.....WAGL434..RW.AR....CBRRRL3L1.GAB.RGRW...CRG.11L3.GRCWGG..R.BR.A.13O4.G.W.......A.B.CO413.GA...RGWG.C..BRLLL2A...R...B.R...CW1O45WC..RG..AG.BR.G.O424.R...BA.RWCR..R.OL14GR.R.RCRAW.B..GGO2L3..C.RA.GBR..WG..1343.ABRR......C...WLLL2CR.GGRBRR.W...GA4223G.R.CGARBG.RW...LLL4..R.RBCR....A..WOL34WC.....B...G.RA.O333RRW..A.CRR.R.RB.LL22R.W...GCAGG..RBR3333.GCR..WR.B.A.R.R23O5.R.C.R.GR.A.WR.B23O2RCG..AR..WGG.R.B2243RGRRBRCG.GR..ARW2L32.R....AC...GW.RBLLL3..RRRGBCWRA..RG.L312A..R.WBR.R.R..CR4LL2R.R.AB.....WG..CLLL2....RAR.GBC.WR..O221.CW..R.GGRBRAGR.3221RA..RC.GR..BGW.G1144..RC.GR.BGARWRRG13L3AW...R.C....GR.B3324.W.RG.RAG...BC.RO323RBG...GA..GWRC.RO333CR.W.R.B...A....23O5....W..C...R.BAG4LO3W..R...GA.RCB...24O4.R...A.BWG...CRG4O23WA....CR.RG....B33O4G..CBG.....RRWGA42O5RR..C.A......BW.3OL3..C..A..W..RR..B3445RA.R.R.CW.....B.LL44.B..W..G.ARC.RG.2O44W.RGR..C..RB.AR.42L3..CRR.W..A.....BO413R...C..ABR..GW..2242R.A.BR.......WCROLL3.W.CRG..RAR.G..B4LL1CRB...RRWRR..A..11L3...RW.RA.GBGC.RG31O2........AWRC.B.R3LL3..B.W....RACG.RR3232..GC.WRARBG.GR.R2235...CGBRWAGR.....23O4BRC....R....A.W.23O4.BR..R.G..A.W.CGL435GRGGAB.W..R..CR.24L2AW.....R..BC....4144.C..WG.A.RG.RBGR4LL3.CR.W.....ARRB..13O4.GAW.GB..G...R.CO412WGGGCR.BRR..RA.R3212RWGRB.CRR..RGRARLL12ARGW..RCGB..G.R.22O4WR.GB.R.RCAG...GOL13GCA..RGW...GRB..2243AGR.GC..G.W..B..4144CRRR.A..RGRB.RW.L324G.ACRBGRWG......L413CRRB.A..WRG.G..G41L4...CW...R....ARB4LO2.WG.R.CGR.A.BRG.3313..R.A..GR.CWB...3323RBRR..A..RWR.C.R32L2RRWAB.RGRR....CRL325..BWC..R..G..R.AL432..RARGR.WB..C.R.L222.W.RBRCAG.R.R..R3221R..CRAG....W.RB.4113A.GW.GRB..C.....OO23.W.RGG.A.G.B..RC14L3R....RG.BAWCRG.R23L4...WR.CGBGGR.A..3342.BRWRR.A...R.G.C23L4AGGG..R.RC..B.RWO324W....B....R.R.ACL435..WGR.A.....CRB.3LO2RB.GRGGWR..AC.RRLLL3RRC.BWR...A.....3233RC.R.R.W..BA....LL32.CR.....BW.ARG.R3313GABR.....RCGWGR.22O2.RCA..G.B..R.GWG2243GG.WG..R.C.BARR.22O3..ARRC.RGRW....B4313GWR..ABG.R..CG..LLO2RAR...C.R.B.W.R.2423G.BGGRR.....AC.W1LO2C.R.GG..GB.W.RA.1413WCR..GGB...RR..AL4L4.C..G..GABR.R.W.O312RAR...W..BR..CGR3222GRG...A.R.WGBC..1144CR.G.RBR...A...WL433W..CB..AR.......22O3GBRWR.A..GR...GC33L3RARGR.RRG.B..CGWL2O3C..RWG...G.A...B4422W.BRARC.R.......O124BG...R.WC....GRA24O2..RABG...WGCG..RO1O3RGB.WR.RRGAC.R.G3LL3.BAR..G...GW.GRC4214...AC.G.WGR...BR44L3....CWRGB..A..GG1OO4..AR.WRRR.B.C.G.L335R..WA.C.RR...B..34L2BG...C....W..RA.1443RARWRGG.GR.BCRRRL2L4..A.B.R...GC.GGW33O4WR.R.A.BC...R.GR3LL4B..G.GAR...CGWR.33O4R..GBGW..C..R..A4241BC.....WRAR..R..2223W.B...RR.C.A....O413.CRG..B.GRRWARG.O2L4..RC..W.A.R.R.B.2342...ACR..RR..WB..22O3.RB..C.GWGRR.G.A3L34C...RBGGA..W.R..O324RC...A..WGR..BR.L424.GBRC.W...A..G.GOO23.BR.R.CR.W.G.A..LL44R.R.GC.ARR..B..WOL31.WB.C.R.RA..R.R.LLL1RC.GW.R..RR.RBRA11L2.RC....G.GBRGA.WOO11.G.G.R.RCRB..WAR11L4..BR....A..W.GRC4315.CGWBGRG.......AO4L1....CR..AW...B..2224.B.W.C.........AOO35R.G.GBR..GCWA...3LO4GB.R.R.....CAR.W3OL4.BR...WRA..CR..RL432G....W.A...BC.R.33O2C..R.R.WRBR....A1344.G..AR.R.BCGRW.G2LO2......R..AC.GW.B1145CWR......B.R.GAR4LL2...GBRRR.RAGC.WR2LL1B.RG..ARC...W...4114R...A.CBRR.R.W..LL33..CR.RAR.RG.BWG.4L23.B...R.RGWAG..RC23L3RB.RR.RC.R.RW..A13L3...W..RA..CRRB..1244B..C..RR.WA.....4312G....GAR.R.WCB..11O5..R.W..B.AGR.CG.OL24...G..BRC..A..W.34O4RR.RGBC.RA.W....1OL4.RGR.BAR..WC.G..OL21..A..WR...R.GRBC1L12W.....RB...AC..GOO12.ARGGRGW.B.RR.C.33L3.WGGRRG....CAB..3144.RGGCRR.RGB.W.A.L321.RRRC.GAR..W.BR.LLL1.R.W.B.RRCA...RRLLL3..C.R...RARW.B..L442GRGR.RCW..RGBR.AL2L2..G..RCBWR....A.O114BRWA...GC.......33L4RCW..G.BAG..G...LOO4AG..G....RCW...BOL42WR...ABC.R.R...G2242..GB.RACG..WG...L141.RB..R.A....WC.R1142RW...B.RCR.AR.R.1L33R...C.R.R.W..AB.1244.BWR...CRAR...G.23O4.C.GRRR....AWB..LO14..R..AC.BRWR...G24L4G..B.RCR.G..A.W.4LO1BGRW.CGARR.R....3112RWRGCRBG..ARG.R.LL32RW..B.R.G.A...CG3333A..G.W...RRB..CG4LL3.B.R..G.AR.CRW..33O1RAW.G.RCRBR.R.GRL3L1RRGWB..RR.RA.RCGL114..RWRA.....C.R.B13O3R.G..BR.CRGG..WA2343AWR..RB..RGC..RR2342RRB.CG.R...W.RARLLL4.G.AG.B..R.WGC.RO311A.....R.BRCWR.R.2213.WR..RA..R..C..BO334.AC.R....W.B....L443R.B..W..CRA..G..3OO1R.W.GCR..RA.B...O115.BGAW...G...CR..4LO4.AW.R.......C.RB3L44RBRWA.......C.G.LL32....AB..R.W...RC22O4..W..RG..CRB..A.O324..B..C.G..RAWR..4421R.R.A.CBG.RR..W.2222RB.WCRR..RAR...R13L4RG.ACWG..R....BG3OO2A....R.R.WCRB.RGL2L5..GRC.BG.GAR.WR.OL24RAR.C.RRG.GB.W.R2LL3.WACGG.....RB.R.4323ARW....R.R.BC...4222.R...RCBRW.RAG..2L23.B.R...A...RRC.W3O34.R.C.GBWGR....A.23O4B..R.RARRGGW..C.4LL3.RAR.C..RR.W.B..4LL3C..WRR..RAR....B4213GA..R.B...G.WRCGO431..G.R.C.BGW.A...1413C..R...WG.A...BR3344WB.R.G.C.RG.GRA.2343..RG.RARB.CR.RGW14L4...WC.....AR.BR.OOL4RG.A.......CR.BW1343RCWG....R...BRAG2O13.WR.RB.AG....RC.4312.W.A.....RBR.CR.LLL3RA.B..WRG..C....22O5WR..B.GC.RR.R.A.3LO4GG.GA.R...CW.BR.O224W...R.B......CA.4OO1..R.WRARRRCRB..R11L5RA...W.C.R.G.B..O3L3.GC...G.A.WGRB..OO34GCB....R..WGAGR.33L4.A...B.R..CR..W.4334..G....ABRGCW...LOO4..CR.BR.G.R.W.A.2145.R..W..GC.BG.A.R2343R..RB.RAR..WG.C.12O5.RB....GGCW...RAOL42A..BR..RGG.C.G.W2245C..B..GR.WA.....OL44GARG...G..CWR..B1343W.RCRB.....RA..G24O4.CA.R...W.RR...BOL24A...WRGGC..GR.BR33L1BR.....W..C...AG11O2.....B.A.CW.G...1143.R.A...G.BC..W.R4O33.RG.G..WB.A.GC..4413..RA.......B.CWG1343GWC..A..RB...R.G2424C...BGAGRG.W....LL44R..B.CA.......W.O435.RWRCG.ARRB.GG..O2L3.W.CBA..RRR.GG..14L3.RRGRG.AG.BW.C..LL44G..CBRW..AR..G.GOLL4..R.C.BW.R.A....4LO4.BR.C.G..RAR..WGL3L2WRGR.C.B.R...AG.14O2AC.RR.....R..WB.13L3.R.R..CR.R.WB..AL4L3.AR...WBR.CR..RG1234..GRGRBW...ACG..LOO3C.....W.ABRG....4334....W.B.RCR.GRGA3LO2..GGG.A..W...BC.4113.RRRRA.CWRGGBGR.2L32G.W.RGG.AR.C...BLLL5..W.R...AC.B.G..4LO4WAR.R.G.B.CR.RR.2LL4R.B..R.GGGRA.WC.14L2.RGRG.WCG...BA..3344W...C....BR.A..R4325RG.B.GRW..C..A..34L4..WB.RA..GCG....O412..G.RA.G.BCRWRG.22O1.....WAC.RB....R1132..GG..WRB...RCRA2242A.RCRW....B....R4224GWAR.B.R.C.G.RG.LL32GGG.B..RR.RA.CW.4224.RBGRRA.C...R..W3LL2CR.B..R..W.RR.A.33L3A..W......C.B..R4OO2BA.W..R..C...R..1O13WG.RA....C..GRGB41O2.W.GC.B.....RAGG1142RR.RGBRG.WRC..GAL321...WAR..R...RC.B1134B..CGWR.R..RRAG.3LL3C........WA.B...4415GW...G.A....RBC.4OL1RWC.BRR....RGGRA2212.CR...BR.....GAW1412.GW.A...C..B.R.R33O1..W.R.RCARRRRRBR1122R.GRARWB.....GCG33O5..RGBA...GR..CWGO321C.R.RABR..G.G..W2223..B...C...AR..W.4L45R..W.C...R.BA...LOO5.GBG..GR.AC..RRW4LO5.W.B...R.A.C.R..OLO3..RW.G..C....BA.4145.GBGC...R.AG.WRR43L2RBR...CRW....AR.2323W..C...RA.G..B..44L2GG..A.B..WR.G..COO12WGC.....RA...R.B3335..GGW.A.B..C.RG.LO43.W.GRA..R.C.B.GR22O3..RC.....WR.B.GA3LL1ARG....BW.RC....1132.RAR.WG.C.RG.RB.2243.ABR..GW.....CR.OO22...WGCR..AR....BOO12..C.A.....R.WBR.3334......A.W.BC..R.42O4.B.GRW...AGC.R.RL1O2....GRB.C.AGWR..OO13RCRRBGRAG.W.....1O24....RRGWB.G.AGCRL224.W..RRRCB..R..A.24L5.G.RR.A.CGR.WB..1LO4.A..R.G.RCGWRB..4LL4R.R..RA.BC.W.RRGL324..R.WGA....CRB.GO332.RBRAC...GR.RRWG3224RR.RB.ARC.W....GL1O3RR...BW.R..A.RC.3LL4GC.R.R....GWBA..24O5.C..W.BG..RA..R.2LO1.ACR.G.RW.R...BRLLL3.BG..RA.RC.W....2OO4..R.RCRAWRB.GR..L424G.CW..RGBR..G.A.24O1RRRCB..WR.RAG.GR1L12WA.......C.B.R..3331W..G.CR.R.AR.RB.3113....R.RGC.BR.ARW1233..ABR.......CW.RL434GR.R.RAR.CR...BWL324.A.RC.RB.GWRG...13O3RG.GA..CRR.RGWBRLL34..RRA.C.R.WGBGG.OLL3RC.G..B...A..W.G1442GRB.G.A...R.W.C.LLL4W....R.R..ABCGRR12O4RRG.BGRCRRW.G.A.24L4G.A..G.CG.WR.B..2OO4W...A....BRRR..C4324.CW.R..R...BAG.G41O3WG..CR.B.A.G.RR.L3L3GGC...W...RB.AGRO423.A..RC.BG.R....W13O4.C....RRA..BR.W.L4O1.R.WB..C.R...A..11O2ARW.CR..G..R.GGB2214R.GGRBRG.A...CW.24L2..W.R.B.ARRG...C4223.R.G.A.C...W..BR3OO2.R.CBGRGRW..A..G4LL2..GG.RB.C.W.ARG.O314....GCGR.WAGB.RRLLO3.BC.A....G..R..WO331A.W..G.B.....CRR3334..WGB..ARC....GR33O4.R.GRBAG.G.CW..RL3O2.W...A..R.B...C.4413RGAR....CBRG..W.1O33WC..A....RR.G.BR22O2....GRAWB.RGC.G.2332....CRBW.RR...AR2LL4.R.WRCAR.R.B....4214R..GC.AWGRG.R.B.23O5.G...WGRC..BRGA.2433....WR.G.CRG.A.B2334..C.ARG.RG..B.WGL414.GR.WAC.R...B...OL44..B....W.R.R.C.ALLO5..RB..W..CAR....L141.RCAWR.GRB.R....1134W.C.RR...A..RG.BLOO3RC..R.RABR..W...41L2..C..R...A.R..WB1141WGCBG.RRA.G.R...3114GB.R.GA.C.RR.GW.LOO3.RRBCR.R.AR..W..12L4.W.GRGB.A....C.RO345..RG..CRW.BG.A..OL33....C.R..RA.R.WB1344W..R...A.G...BC.O3O3R.RWG.G.C.BR.AR.13O4RBRW.GRG..ARC..G23O3WRB.RCR.A.G.G...12O1.RRG..BRRCAWGG.RL1L2C.G.GRRWGABR.R..4223GR.C..W...A...B.1444CGRGR.AW..G.RB..1243RGC.AB.W.RR.....2333W.R..GCBAG..RRG.LLL4GA.WRR.GBR..R.C.4214C..A....RB...R.W2OO3WGCRR..A.BRRG.G.22O3R.B.A.RWRCR.....3224.A.GR...RBC.GRRWLL42RCRW..R.G.RBARGRLL22AR.WR.B..RGCG.RG1334..R...BW..A.C..R4O22C..B.GG.R...W.GA3333RAR.R..RB..C.W..L3L1.RG.GRBRAC.WRRR.2L21G.BW.....CR.RGAR1331RRGRCAWB.RGRG...1124....A.BR.WGR.R.CL4O4WGGAG.B.RC....R.3445...WB..C.RA..R.R43L2.RRW.CB.A.R..R..LLL4.R.W.B.C.R..AR..3243AR....GW..B...RCO224R.R.GCRRRW.AR.B.L323..GG.CG..BA..RRWO315..C..RGB...A.WGGL341.R..WBGGA..R.RC.O113R.R.B.ARWR..C...LL45.BC.........W.AR4LO3A.RB.C.GR....G.WLLL1.RA.C.WBRRG.....1LL3..A..CR..R.BWG..OO24.CR..R.B.R..RA.WLO23..B..CR....WA...2OO3A.R...B.W.R...CR22O3G.WG.RA..BGC..R.3145.RG.B..GWCA.R.RGO2L3.B.RGGW...A...CG1443.ABRGGR...R.W.CG1241..W.BR.RCRAR.R.R1L14.B..RCRW..R.GGAR4321.C.R.....RWB..A.3334WA.C..R...BRG...LLO1GCGRBR..W..GA.R.1134R.G.C..A.RBWG..ROL34W.RB.A.G.RCR..GR4L13RGRAWB.RGCG.R...1OL2GRRRWB.CRAG.R.R.L1L3..BRCRRW..AR.R.RL244RWG..RRRB..A..C.13O1AG.RRGRCRRW..BR.L222..GC..R.WGA..B.GO112......CW..BR.RA.O323.RGWR.BRA.CGRGRRLL21....GC.R.RRWRGBA3115.WC.R.RR.BR....AL424GRC...GRA..W.RGBO311.RB..R.RARCG.W.RL4L2..RBR.A.WCR..R..L413.GW...RA.RC.B...2442A....WC.RB......1OO4.G..R..CAGW..G.BL4O5.....C..R..BW.GA34L2RRRWC..ARRR...BRL222W....R.CGB..AR..2245.RW.A.G.G.B.GCR.LOO2CRB.....A...R..W22O3.B..RC....WG.AR.1344..A..RRRR.CG.BRWL243W.G.BR.G.CA.RGR.2233...CB.R...WG.A..OO13WG.A..RRG..BGRC.3232.GG.RCWR.RGB.A..2243RA.WR.B..R.C....1O32ARW.R.BR.RCRGG..2212.B.WR.G...G.RCA.OO21.AR.W..B.G...RC.1145..WG.C.RA.BRRGR.OL25.R.AWC...G..RB..OLL4R..B....W...C.AR3144..AR..C.WR..RBGG24L3C.R...BRR.W....A3231.R.WRBR.AGR...CR2225..GC.AWR.GBRG.R.OL25.R..B.RAGC.GG.WROL34..AC..G.W.R..B.R4321RWB.AR........C.4113GWRC...G.RB.ARR.L4L4RC.G..R.WBR.A...24L2...B.RG.GA..W.CR1441.RARGRRWRCBR.GRG1214....WRG.B..A.C..OL32G.G...RWCABRRR..3324WGRRRRAGB..C..RRL321R.RA....BRWRR..C2234AB......GCWG....14O4RG.B.C....WRA...4243ARRRWC.B...R....13L4A....R.CB.RR..W.2344.R..CW..ARB.....41L3..GG..R...CB.ARW2LL2.GR....BA....CW.1OO4.A..RB...RRCW..R23L3R...BG..RA...CRWLL23.BR.RA.W.RG...GCL414.AGWG.R.C...RBRG1LO3RA...RR...CGWRRB13L4GR.GAW..RB...GCRL243R.CW.......ABGRG14O3R....B...R.GCGWA3O43..G.RAR..B.CW..RO224GR.CA.R....BR.WGLL41WBGR.R.A...GRGCR3113W...AG.R...C.BGG4144W.B..R....AC..R.4LL3R...ARC.RB.....W1245...G..RAW....B.CO232GG.C...RA..RWRBRLLL4GGWR...C.RB.AR..LL42...RRWRAB.R.R.CGL223G.AW....RC...G.B4413.GRC.AB.W..G....4433.W.GR....AC.B.GR1345RB.C.WG..A....R.L3O5B...RGC.G..AW.R.3LO3A.....G..RB.W..C4412.R.ABR.RCGW.R.G.LL22......B.C..RWA..1442...CR...A.WRRB..33L2.R..WAGRGCRB....O222....G...AWBCG..R4434G...RWG.BRC....A2443..W.CG..R.B..AGR3344..W...RBG..RC..AL412CG.W....AG..B...1444G...B.W.G.C..ARG2OO3G..C.G..RARB.RW.O324RBG..R.A...W..C.34L4.....GGARCWG.BRR4123.GG.RCRW...B.A..O2O5RGB.C..R.A..WG..OL33.G.WARR.CGB.R..GLOL4...A.R..WC..BR..4314GARW.RG..GB.C..RO2O2.W...BRAGR.RC...2424C.G...W..B..R.RA3443...B..ARR..CW.RR4L23.BRRCR.A.WR.R.G.L314A.GGWG..RB....C.4431.W...GARRRR.BCR.1135.AG..RGR..WC.B..4322R.RWRA..RC..G.RBLLL3...CBRR.W.A...R.2244....R..A.BGW...CLOO4...AR..CB..R..W.LO42.GA.W.RRGC.BRRRGL4L4.WG.A.B...CRRR.RL333..AR........WBC.14O3.....W..ABG..G.C4413..BWG......RRARCO214C..G.RGBW.G...AR43O4.CR.GR.W....BA..3O23C.R.A.GGW..GBR..3214.B.....WRCAR...GO424.....C.WG.BRRAR.22O4A..W..CRBR....R.O233RC..B.R..A....W.4314..WR.RB.A..RR..C3LL4..RR.CGBW.A...RR32O5..R.C.A.RG.RWB.ROL34G.RRRA.CB..W...G42L2.C.R.RW....AB.G.4434.R...WBRRR..AG.COL12W.RB.RA....RRC.R3223.C.R..G.RAR.WB..3324GB.G..R...C..A.W34O3...RRC....BAW...3OO5B..CGR..W.AR..GGOL34G.B.RC..GG.W.R.A42O4...G.A..BC.RWGR.L335.A.GR...RC.B.W.R2LO4R.CARBG...RGWRG.2331RR..ACWGRRR.G.BR1215.A.R...WC..R..B.44L2....WGRGA.BG.C..O412....WC..BA...G..2OO4R.A....RRC.R.W.B2O33....C.W..ABGGRR.2O25WGB.A..RRCG.....LLO3....R.CR.BRRW..A2LO1GRARG.GW.RRCRBR.1223..W.CRG.R.AB...R33L4RB.W.R..GC..R.A.2343.RC.R..AGR...BWG2423.B...WR.RCA.G...LLO4ARWRGG...C.B...RO432R.BRWRR....ARC..1433.R....A..RR.B.CW1O43GW.R.R.BCA..R.RG22O3..BR...GR.CWA...4313.GW......AGB..CG4412RAG.GRBRRW...C.R33L4..GGCGW.A..BR..RL3O2RB.WR..C..A.GRGRLLL4......AR.WC..GBG24O1..RC..RR.RAW..BR1121RRA..G.GC.G..BW.3334R...RC..W..BGRAR33L4.R.B..A.R.CGG.WR4323RCB..R...W.GG.RAOL12GW....BR.RA...CGL334.R.B.C...R.AW..RLL35..A..R..CRBGWR.R2LO4W.RR.GA.C.RGR..B3LO3RAR...C.R.BG.GRW2244.CA.RR..WG.BG..ROL13W..R..C.B..A...R3333...BWA.R...CG.G.O335..WR.CB...R..GA.34L4W.BRR..ACG...G..O423GC..A.WGRR.....B4144...C.W.R..A.B.RRL4O4C......B.R.W..AROLO2BRG.....R.RRRAWC2L13RR.R.GACBR.G.WG.3LL3..R..BRARC..W.RR3LO3BR....W.RC.R..A.LLL4..W.A.B.C.R.....O323WC.RGR..AR.B.GG.2332..R.BCAR.R.R...W22L1...WG.RCARRRRRBR1211.G....AWB.R.CG..1144A..R...B...RGWCR4LL4.G.B.GR....A.CW.O432.W..RC....BRGA.G14O3B.....R.RCA.W.R.2O23....BGR.RC.AWR.RO322.ARBRR.GC.R.W.GG14L3.CA..B.R..RWG...LL33RR.WACR..GR.G.BGL332.B.R..WG.RRA..CR2334..AR..GB...W.RCRL422.GCR.RGBRAWR.GR.L224R.R...BWCRA.GR..OL33R.G.A.WRR.RB.CG.3222.RARRB.GW.RGGC..2242.....R.AB..CWRRRLLL3W.C......GA.B..R3344.RG...WA.C..GRGB2O34RB.GG.W...R..AC.3OL4WRRC.B.A.RG.G..G12O4WRB.RRG..ARGG.C.3LO5A..GRBW.....G..C24O3.GC.GRA.B...W...3O33.C......WRGA.B.R34O3B.A..GRGC....GW.1OO2W.B....R.RARR.C.L333CG...G.B.A.W.R.G4145.RWGC..RA..GR.B.34L4.G.G...RG.ARBW.C1LL4..A.B.R.W.R...GCLO44R.BRCG.RGG.A.W.R4325B.W.R.A....R.C..4O23..W.R..C.BARRR.R2LL3...BW..A..GG.C.R3344.RGRB.GA.C.R..W.23O5W....GRC.B.....AL445.CR.W.....BA...RL422B.RW..R.G.C..A.R3333...CG..R..AWR.BRO323.C.RGRB.W...RAG.2245....GW.BCA...R..1LO4GCG.B.AW....G.R.3443.RWACR..R....RBR31L5C.BGR.WR.G.A....L324WRGGGRCR..B..ARRO1L3..C..R..BR.WA..GO423.A.RRWCGBGRR.R..2LL4RG.CW....RGA.B.G4314CRWRG.A.BR.R.R..2LL2CWGA..G.R.G.B...O224.RG.WA..C..GB...33L1..B.RAWR.R.R..CRLL14.RA...R..BC.W..R3LL1.WBR.R..CRG.A...11L5AR....GG.C.GB..W4322.G.G..AR..GWRC.BOO14ARGG...W.C.B.RR.22O4R...C...RAW.R.RB32L5WG.C.......R.A.BOL42B....G.C.A.R..W.3333RCG.R.RRGRRABRGW21L3.RAW.B.C.R.R....1324RB....R.....CRWA34L1RBRW.RA..RCR.GR.1211RGR..ARWC.RG.RB.LLL4.GG...CRG.AR.BW.L415RB..WRC.....A..G42O1GRG.GCR.R.BRA.W.2221.RR..A.W.RRB.C..LLL3.R.RW..A.GG.GBC.3341.CBRR.R.RR.WA...11L4B.C...R..AR.R..W2344.CRGR.BR.R..W.AGOL14.CR.R.W..GB..AG.44L2.BRRR.RAC.RRGW..1232.WG...B.C.RGAG..3332W.RB....A..C.RR.1OO3...C....A.R.W.BR2OO3....A.C..RBR...WOLO4RRR.A.CR...B.GWGLL32..R.B..C.RA.W...OO14GWBR...R...C.AGR3234W...RA.C....B...OO44.R.BR.R.A..C.W.R23L1RB..WRG.RAR.RCR.1125..B.W...R..AC..R4LO3.BGRRR.WACR.GR..3213R..G.AG.C.B..W..O1O4.G..GC....BR..AW3342..ARR.C..WR.R.BR2334G.RRWRB.C.GARRG.2L33BC...R....WR..A.3LL3W...C.R...ABR..G4325.....W.ARC....GB24O2B....RGA.WC.....1OO2...AB.R..C.W..R.O1O4B...RR.AWR.RGRCR14L3WC.AGG...RR.R.B.O242G...B..C.AR.R.W.OO14.G.WBAGRR.RC..G.L3L3..AWB.......RCR.4335..GG.B...C.R.WA.2345RW...G.RCA.B..R.LL33RR...BA..RWC....3LL2C.R......W...BA.1143...W..B.GRA..C..2444A.RB.RR....W.CR.OL22RA.GW...BR...C.R3313..W....RR.R.AB.CL144.R.W.CRGBGRGA...4323GARRB.G..GRC.W.RLL34G.GC..R.A.BRGW..4LO2RW...ACBR.R...G.LL35G.WGB.ARRC......OL34C.GR.B..WA..R.R.34L5R..W..C.B.RA.RR.L415....CB.A..R.W...OL44.B.R...A..WRRC..O324..RWRB..G.CGG..A4432WG..G..ABR.....C1OO5.A.R.WCGG.BG....LO33WR.C.B..R.RA....O314...R..C...W..GAB4325G....WC....ARB..34O5GR.RR.AW.GBGC..R41L3R.CRGR.R.G.ABGRW41L4GC..BGRGRWR.R.A.L422B.RAC...G.....WG22O4..R..WBRGG.CA...LL35.CR.A..RRG..WGBRL424...A..R..C..WRBR3231RG.GBR...WR.R.CA2322.R...G.ARB.WRGCR3133B....CAR..R..W..O413.W..B...RR.A.C.R1O35...RRB.....CARW.3OL4.CR...GAR.B.WGG.4O32A...C..RW...B.G.4243.RB..WCR...RA.R.32L3G.A.RG.RB.RWRC.GO232G.BR.R....AR.CRW3314R.R.C.GR.RB..AWR2L34.R..RA..WR.CRB..4LL5....GC...AB.WR..OOL3.AGG.GB..W...RCROO23.W..CBRG..R...AR41L2...C.RBRG.RW.R.A2313.C..ARW.RRG.RB..4213G..GR.WABR.R...C14L4...CRBR.WGARG..RLL35BGGR..AGRC.RWRR.2OL2R.RR.B.AW.C..R.RLLL3.W.GB..RG.CRR..A4134G.C...RB..R.AG.WLO14.A.B.R...C.GW..G34O4.W.C..G.G.A.GRB.24O4.R.CGRRR.AG.WB..23L4.C.GA...GR.BRW..O3O4A.....RW.BC.RGR.4OL4..A.W..B...R..GC24O2.RRW.BA.RR...GCRLLL2..G.RRCA.BR.RGRW3LL2R.C.W.....A...BR1412ACR...B...R..W..2242WA.B.....RC...R.3133R.RWRCAG.GB....R1LO4..B..GCGA.W.GR..L445.WC.R.RRA.B....ROL23RWRB.CRRR.RR.RA.12L4B..A....RCW.G.R.LOO3..AC.WRR...B....12O5.W.C.B....AG....OO33RW.R.A.CGRBR.RGR2LL2.B.R.ARG.R.G..CWL334..RW..A....C.RB.O224RCR...RWG.G.RBAGLLO5....G..BA..C.RGWO424BG.GG.R.C.AR.RRW1LO3RCB...G...A....WO2O2R..WGB...RGCA...1OO4...C.AR.RB.W.GG.23O4....CB.GG.R.WA.R13O5R....RWBCR....A.34L4R.B..R.C.GGWGA..24O4....RBR..A..C.GW4322RG...AW.BR.RG.CR3LL3GW....C.BGR.R.A.OO31......RC.RB..WA.4111.RRC.AW.BR...G..2222...R..WAC.R.R.BGL331R.R..BARRCW.GR..11L3RRBRAG....W..GCG2332...AGW......BC..1OO4..R.GA.W.CR.G.BGO242W......A..BR..CR3432GR.A.CR.B..RR..W33L4.RAG.B.R.C....W.LLO3.G.CRW.B...GAR..O424.R...RABRWGGGC..33L1GBRC.RR....WR.A.3113R..AB.WGCR.GG...4223AG..G...C.R..W.B33O3.RRW..CR...B.A.RLLL2.C...RR.B...RWRAL4L3W.G..CB......R.A3OO2RR.WA.GC.R.G..RBLLL1..A..WRC.GBR..R.2221AR.GRCR...BW....1224R.A..GC..R...BW.4323.AR..B..R..G..WC14O4G.C.GR.WA..BRR..L4O1G...B.AC...WR.R.3314.B..W..AR.GR.CR.L4L4.BRGR.WCR....A..OL42..RC.RBGRAGW..R.L1L2AG.G..R.RB.W..C.4414A.G.....CBGG.RRWLL44..C..B..RA.RWR..O314C....AG.R.WGB.R.4422B.WR..CA.R..G...O225...BRR..C.W.G..A4LO3R....B.....ARCW.O1O2.RBRGW..G.R.ACRGL222.BR.GRC.RA....RW22O3.ARRGR....GBGCW.4223.GR.B...R...A.CW2244GRARC..G....W.GBOOL5..GC.G.A.B.RRGW.OL33.CB.R..G...WAGR.1343...W.R.B...A..GC2442.WG.....C.B..AR.4332RG..BW...A.R.R.C3222A.B..W..R..C....1443R.CG.RA....R.B.WO333.R..RAWB...G.CR.LLL3AG.GR.R.CWB....G13O5...GGCRA..WG.BR.43L5WRC..BA......G.G3LO4..W..C.AB..R....14O4..GWCR..R.BA..G.O312W.RG.ARRRRC...BRL324RC.RR.AW.R.....B2332.GC.WBR...R..RA.L4L3.B...R.RCGRARRW.2LL3A..WR...C.R...BR12O4GRAR.RG..C..WGB.14L2.R.W.G.ARBRR.C.R3222.RW.R....B..C..A3334.C..R..GA..WGBR.13O4CGR..ABR.....RRW2344R.....GC.A..B.GW4433...AGC.G.R.WB...4OO4A.GWRRB......C..34O2RAG..BR.RR.G.WCR32L3RA...RCRW...GRB.3LL4BCW..G...GAR.RR.34L2..GW...B.RRRCA.G24L5A...C.B...R..W..OL42GCARWR...G...R.B3244.R.C.G..BWAGR.R.L3O3W.R.RGBR.A..G.GCOO12G...G....W.ABCG.22O1.GG.ARRGCRBRW...1223GAG.WRR.C..G.R.BOL12GC.G.R..RBRW.GRA1244W.BRG.RGR.A.CG..3L33.RWR..GABCR.RR..3L33GRCWB.......R..A3343CR.WGRRA.B.GGRR.L413RGW.C.AR.B..GR..LLL3.R.CRWG.B.....RAL334G.AGW.R..CB...RRL4O4...RGAGBW.C...RR4321.WR..RGCBRARR.RG11L3..B..C..RA.W....44O4..G.B.RGWCGAR.RR3LO2G..B.RG.WC..GRRA2O23R.AR..CR..WG.G.B4325..BR.G...A...WC.2345..A.WR...C..R.B.4LO4B...WAG.G...C...4434.B..A....W...CGR4433...W.GB.AGRCR..RO324C..R.RA...R.B.W.33L2.G.CRRWRBA...R..L414.A.W..R.R.C..R.B3LO5......RWGGCGB..A2O32GGA.BW.R.CR.RR..2LL2.WGC..R..RA..BGR1333CW...BGA.R.....R2334...BARCW.R.R....23L5W..R.RBRG..CA..RL432.RRARB.R.C...RW.1LL3.CR...RAB..RR..W4311.W.B.G..AR.GRCRG3312G.CR.BRWGRAR....3225.....C.GB.G.WRAGL434.G.GCWAGR..RRB..3O14W.A..G.....R.B.C2341A.G.W.CR.BGG.R..O113RB.WC.A...R....G22O5.W.B.AR..C.G...GL432BR..GC..RGRWGRA.2232RRC.GARR.W....RBLL12..G.BA........CWOO14R.B.C....R..RA.W2333..CRGB.R.AR..R.W33L3RB.R.R..GRC.WGRAL312B.RRRGAGWRGR.C..4LL5..CW.B..R..A....LOO3..RRW..C..R.RA.B3LL3G.R..RARRW.RGBGC12L4C.W..R.AB....RG.OLL3CG.RB...G...AW..4132RAR.G.R.R.RCB..W2LL3.RW.R.AC.BG.R.R.LL44R.G..CR.WG.A.B.G14O5G.RWRB..ARGC.R.RL2O3.RWRB.AC.R......34L3.......GAWR.C.RB13L1........C.BRRWA.3132RB...GRG.R.WCRAR2334R..BAR...GC.W...44L4RB.GRGW..CR.GA..2LL4RC.R..G.AB..W.G.23O4GC..R.R.WGBGA...OL42.R..RBAR.....W.C22O4.A..RRC.B..R.W..13O2...WRBG..CAR.G..O1O2WR.GRCRGRABR...G1225RCR...W..A.B....2OO3RAR.....CW...BR.1232W.RRRB.A.CR.RR..23L5R..R.W.BC..R..AG34L2RBG.WRR.ARC..G.GO223.RBA..R.WC.G....1344...GWA.R..C...GB4333AB....W.RRG.RCR.1235RGB..G..W.ACGR..OL42.WR.CR..GABG...G4314G..G.RB..G.AWCR.34L4GCG.RBA.......GWO412..BW.R......RCA.O113..GC...AW....R.B44O4..GGCRW.GA....B.41O3..BC.G.WR.RGRA..OL13..R..WRBAC.R..R.42L2.B..ARR...CRRWR.2243RAR...RB.C.RW.GG22O1.RA..CRB.W.....R1313C.RWR.G.G...RB.A3234W.A.....C..GB...OO42B..GG..WR..AG.CR4332CWR.R.AR.....RBR2213BRRR.RA.RW.RC...23L3..RB...RWRCR.A..2145C..RR..BW...R.AG4325.A..R..W.B.CR..RLLO4.AW..B...C.R....L334A....RGRWGBR.GCR34L1.RRARCGRBRW.RG..2111.CRRR..AW.R...RB1LL3C.W.RA........RB14O3....RC....B..AW.1O44WCR.R.G.RA.G.RB.L311AWC...R.B.......1143CW.R..R..G.A.BRRL333.WAB....R..C...G2243RR.AG.G.C.RGWB..3143W.RB..C..AG....R4414C.R.RGA.WRGRR.BRL324RG..RAR.....W.BC3LO4.B.A...W.CR.....2233W.RC...G..B....A4243..W..GB.RC.RR..ALL44RG...CB..A.W.RR.LLO2..CBR.G.A.R.GW.G13O4.A.R.BGCRRR...WR13L2..WCR.G.B.GA.GR.OO14.WBRRG.R.C.G.R.ALLO3.AGW.RRR.GGBC.R.3LO2R.RWBR.CRRRG..ARL212G..RRB.AGRGRC..W3O14W...R.BR.A...RC.LOO4.W...A.R.R.B.C..O323.A..WRC.G.BG.R.R4LL5BR....W..RGACGG.23O3R.W...ABC.R.R...1345A....GRRRBC.GG.W4L33..R.BRARRGWGCG..4212BR...WR..CA...RR3LL2..GRRW.BARRRRRC.12L3R.CW.GR.GG.BR.AR2234G.....GAWCB..RRG4334..W.R.CRAB..R...1245A.C...RR.R.W..BROL23..G.BR....GCA..WOO24GRA.W.RRGR.GC.B.OL23B.GARW.G..CRG...2423..WGBR.RR.AC..G.22O4..GCWR.G.AB.R.RGOL33W....RC.BR...GAGO3O4.......A.BWRR.C.4133RW.R...CBRRRG.A.33L4W.CR..R..A.RR.GB2O23WC...R.A.GGR...B3O13WRR.RACRB.GG..G.2O12.R.GB.C.RRWA.GR.OL14..G.A.RG..R.W.BC33L3ARCR.R.GR..W.G.BL424.BR.A.G.WR.RG.CRL244W...RA....RCRB.G4324R...ARB.GWR.G.C.LO33RA...B..W...RCR.O213W.R..ACR..R...B.1LO3CG...RGW.RBG...A44L2.G.C.A.R.RGWG.BR3343.C...WAR.R...BGG4L44RW.R.BRAR.....C.O1L2RW..CG.RR.RBRARG2323...W.A..B.C.GR..4OO3W.R.GGBR.R.C.A..2245.GR...BGC.GA.W.RLLO4..WRCB...G.AGR.R4O35..G.AW.C..R.GB.GOLO5R..R..AGGRG.CRWB24L1.RG.RARG.RWG.BCRL111..BRC..W.....RA.1144....B...A.RR.WC.31L5W.R..BGRRGGC.A..L3O2ARC.R.R.B..W....2131....R.WABRG..GRC2223R.W..C.GRRRAB.G.L3L3.RGBC.GR.RAWG.R.2422GG.ABR...G..WC..OO12BR.G..GA..GW.RCROLL1.AR.RR...GWBCR.R1313.RW.B..R...CRARG4312.RR.RA...B..W..CLLL3W..R..R.ARRBC...42L4W....RC.R..BA.R.31O3..W..RC......GAB14O4A.C.R.RRB.GG..W.4L23..G.RCW.B...GGAR2333CR.A.RBRW.....R.1232R.W..A..C......B4442..W.R..ACRRRGG.B14L2RW.RA..B..GRRR.C3224.C.R..R.B.AW.R.G23O2.RGBRW.RAG..C.R.2231RRRR.BC.GRRRW.ARL223R.B.R..GCRAGGWR.1O33.AR.C.RR...BRWR.33L4.RC.W.....BR...A4313.C..WA...R.G.RBR2342R.RGRA.WBRRR.G.C2LL1.A.RB.WR....RG.C3335.GGC.A.W.R...BR.4LL2A...WGG..BR.C.RG3313.GW.B...A..C...R14O2WG.G...B.AC..R.ROO13R.BAG.R.WG.R.C.R23L2A.G......RW.CB.G3334.RAW.R...B.R.C.R3LL4..C.G.RARB..GG.WOL12..W.B.R.RAR..GCR3314...W.CR..B.A...RO323R.AG.R.GG.CWRB.R33L3GGW..G.R..ACBR..13O4.RRW..A.RC.B...R3322.W.R.GC..BA..R.G1OO2..CG..R.RBA..RWR4LL4..R.WRCRR..BAG..1LO1.C.RGBR....A..W.3333R.CRB.GARW......13O3B..RRCA.G...WR..1343RBRWAG...G...RRC2411..W...R..RBRC.RA11L4G.GW..ARG.B...C.4434.W..RBCA...R...GLL35R.ACWB.R.G...G..L413W...RBR...AGC...2OO3..C.B.R.W......A1OO4..A..W.R..BR.C..4L44G...C.W.G.B....AO3O2R.C...AR.G.W.G.B3345.B...G...RCW...A4OL4...CB..ARG..W.G.24O2W.R..GRCBAGR.R..1LL2C....AR...W.RB..O113.W...GRC...BAG.G2OO4GC..RRB..AGRWRR.L425W....GARR.B.RCR.2LO3..A..WRCR..B.G.R4211R.GC....B..W..GA4114A.WB.RR..C.R..R.L415W..AB..R......C.O432RARGW....RGC...B3234...G.RBWA.C..G..2OO3B.R.RA.......W.C3411G.GWC...R.RA.R.B1134BG...GR.WAG..RCR3LL2R...A.GC..GBG.W.3333.B.A..G...R...CW2OO5R...BGA..R..GCRW3LL3RCGRR.W.A.G..RB.3LL1RCWG....RGRBARGR1223R.R.CBW....A..RR2LL2GG.RC.RA.W...BR.3324WGA.C.GR.R.GB.R.L3L2..G..BRGCRA...W.4223.B.R..RRWGA...RC3313RBRR.R.C.GA..WGR13L3CW.A..GG...BR...O142RRG.A.RBRCRG..RWL2L1..G.CRGGBR..RWAR1221R.C..B.R..A...W.O111.B..RARGGRR..CGWL113....BR.WRAG.R.C.2242AR.WG....BRCRGRGLLL3..G....WA.R.RCB.L144R..W.BG.GR..C.RA4LL3....CWA.R...RB..3313G...G.RC.A.WB...2442..RRG.GC.RA.BWG.3344....CR..BRGWGA..1244RB...C...WA..GR.O1L4...AW.RGGCBRG...L434G.ACBG..R..W....3323RC..ARG.GRW...B.14L4W.A..RB.GC....RGL333WC...RB..RAG...GO322......BR.W.C...A14O2W.R....BAR.R.RCRL2L1.RR..B.GRRR.CWAR11L4C..R.RWA..B...R.L423RC....W.G.ARB..R2244G.RRRRC.A.W...B.L413W..GA...RRR.BGC.24L5...WRGCR.G.BRA..OL33.C....RW..GBG..A33O2GW...RRB.GARCGR.LL33.B.RGGAC.......W2444.W.GAR.GC..BR..RO1L4....GWA.GR.BCGR.4LO4.GAR.G.BGCR....W3142B......WA..RR..C3343R.RABR...R.W..C.24L2.....AC.B...R..W4OO4R..CRBR...A..RW.33L4C....AR..R.B.W..44L3.R.B.C.W......AR14O1...C.G.RAWRBRG..2245B.A...WG..G..C..O434GB.R..R....AGWCG1345A.B..R....W.C.R.O3L4WCR.....A.R.GRB.OL13W.R....B..AG.RC.LLL4..R..BW.GGR.A..C44L3...R.AW...B..R.CO412..W.......B.CRGA44O3.B.GR...W.G.C.A.LOO2RRARBG..RWGG.RC.2323C.......GWA.B...44O4.B..R.C.G.GG.A.W4OO3G..BR..GWARR..C.1LO5W.GG.RR.A.C..B..23O1.B.WCR..R.R..RA.2223..R..G.AWB.GRGC.3441.A..WRCR.BR.GRG.2223...R.R.BAR...RWC1LL3C..R.R...RBAWGR.33L2R.WR.RRCGBR.A..G2243WR.GRC.R.R...GBA4213WA.GB....C....R.OO13WRA.RG.R.R..B.C.3LL1..GBG.CR..R.RARW2224BW.C.RG...G.RAR.3244RRA.C....W.B....LOO4.G.RCG..WRRGB..AL143.WR.A..RR.CBG...3LL4GRB....CA.GGR.W.LLO3.RR.RA...GWBGCRG4LL1.WC.....G.RR.BRA1133W.RR...AR.BR.C.GL4L2.BRRW.RC.RGGAG..L332.G.BA......WCGGR4343..AB.GRW...GG.C.41L2.G.BCGGRRAR...W.2O22RAR...W.R.RCBR.RL122G.RB.G.CR.R.A.W.1LL4G...RABRG.GR.CW.LOL3.RCWRA...GRGGB..13O3ARRC....WRG..RBGLL34GG.B...CA.W.GR..4LO4.W..RR.G.ACRGB..42L5.R.G.BG.A..CW.RR2L43G.A.R.R.RCR.GRWBL413.RARW...CG.BR..G22O5R..R.GB.CARRGGW.34L3RRAWB...R...R.CR2234CR...R....AB.RWRL433.RCAR....R..BRW.23L5.A..C.B..GGR.W.G4LO4.RAGB..GG...CW..41O2RA.GW.RC.RBRGR..L312WRAR.RGRRCB..RR.L123WB.G.RRC.A.RRGG.O223.R.WB.....C.RA.R1OO3R..CB.RR.A..W...14L4..BW....C....R.A4344W....ARR..RGRBGC3L14WRCRGRG..AG.B.R.24L4W..RR.AGCGBRR...LOL3....CW...AB..R.R22O1..GWRRGACBRR.R..2213B..A..R..R.C..RWLL32BR.RW.RC..A..RR.13L4....AGBR..CR..W.O244..AW..GC.....BR.O431G..A...WCB..RR..3333..ARCRRW.....BR.O221.W..CR.RRRBRA.GR11L3RAWGG..G..RB...CLL32..ARG.R.C..GWRBR22O5RG..CW.G.RGBR.A.L424G.A.GR..RB..CR.W13O1..R.RBRRWR.A..CRLL12RB.R.G.A..G.W.CG3332..CR.ARWRGBR..GG2334.CWGGB.R.GAR.R..O1L5R.C.AG.RW.BR...R3LL4.AW.G..RRGB.C.G.33O3..RBRR.G.CA..R.W1LO2..GB..RRG.AW...C33L2...RRA.B..RRW.CGLLL4R....A.GCGGW.R.B4323W.RCRG..ARG...BGL434WGR..GC.A...R..BO334.R.WBGC.AR...R..O1L1G.R..RB.RA..CW..2213.BGRA..W..RC.R..4321.C.R...A.RW...BR1142WRGR.A.CB.G.G..RO332A.R.RWGRG.GCR.B.3325R.ARG.CRGB..WR.G3LL3...RW........ABCO414GB....R....CRARWO324B.WA...GRCR...R.4OL1CRW.A.R.RRBR..R.2113..G..WR.G.BCA...O444B.R..RCR...A.WG.1LO4W..C.B..A.......OO31..A..RWGRBRC.RR.11L4..GRA.RC.B.RRW.GLO13..G.G.R.W.CBRA.R2334GW..A.....CGRB..OO34.R...ARW...CB.RR2343RB..AG.R.C....WG4334.....AWRR...CGRB2412R.CRGRRG.AWG.B.R2234R..RRABRWR.RG.CG24L2W.R.RC.RG.A.RBGR1335.W.GG.AR.B...R.C3424CGW....AR...B..RL145.WA......C..RB..O245.GR.WC.G.RAG...BL3O2.GA.G.RC..BG.W.R3331WR.ARC.G...B...R1332RAC..G.RWR..GBG.LLL4...R.GA.W.C.R.BR23O4GRC..R.AG...WGB.O424GW.G..C...RGBRA.33L4...BRR.WA.C..RG.34L3RA..BRW..G..C...1343C.RBW.....G.A...24O4B...C.....A..W.R4OO2C.RGAR.G.WB.RG..2231RRWCB....R.A..R.LLL3.C.B..WRG...R.A.3325.GC.R....A.WRRB.4L32RA.WG......BR.C.3331GCWGR.R..RBRA..GLLL5.BC.R...WA.....G3OL4C.AR.G....WG.R.BOL34CRRG..A..G.RWB.GOL35B....RCR.A..WR..3245..R.A.CG.BW.....32O4..BA.CR.......W.22O2C..GGRWAR...RBRR3L34R.....GR..GCAB.W1344C..RWR.B..AR....23O5...W.A..R..BC...O3O4.....A.W....BC..O3O3WAGRG.R.CGB.R...O313RC.R...B..W.A...3OO2G.AW.C.G.GR..B..OO12.RA.G.RRG.RBC.W.4223RA..R.CRB..GR..WLLL2.CR..RB.W.A....R22O2.RGAWBR.RCR...R.14L2GRGRRA.BGRW.RCR.1232...AGRW.RCR..GRB2244GGBWA.........RCO423.BGRR.C.GRAR..GW2333.BR.WR...ARC....24O2..CRW.R.BGRAG..R22O4G...R.C.B..GRWGA4L44B...R..CR.A...W.3434R.CRA.....RB.G.WO324.RR.RC...ABW..R.L1O4.C.R..W.A..BR.G.3O43.GG..RB..RAC.GW.1422.R.R..WGGB.A.CR.1332WBGA.RR...GR.G.CLL12.W...BR.R..A..CRLLL4GRB.GW.R.AG..C.R4L32.C..R....AR.WR.B13O3..GRC..B..R.GAWG3O34W.CR.......B.RA.24O3R.R.CR...ABR..RW32L5GR.GB....GA..C.WOO34.RAGCRR..RB..W..1LO3...GGC..RGAB.WR.3342.BRR.CA.RRR..W..L221.C..W.A..RBG.GG.4113....RAC..WRGB...LLO2W.GBAGG........C4413.RAGW..GRC..RGB.3O31BWCRR......GAR..1222WRG.RA.G..CRRBG.3334.WRR.RACB.G....R23O4.R..WC.A..R....BO424.A.WR...BR.G.C..O324C..RR...RAB..R.W14L5G...B.C.GA.RR.GWLO43G.C....W..A.RB..1444.C..A...RRBRW.G.2O23..BR.CAR...GW.R.23O3.GCG...ABRRGW...O411.RBR.RC..RA.G.W.1223R....B.GARRW.GC.OL13C.G.R.BW..R...A.14O4R.RC.A..RWBRGR.RL322AB..RWR...GR...CL213....CR.W..A.G.BR4LL4....RAWB...RC...L333.R.C.A.R..B..GW.O314.GCR.WR..G..B.RA24L5.R...B..AR.CRW..2LO3.GR...B.RCWR...A2332..RW.A.G.GB.C.R.3334RA........GW.CBROLL5W......CAG....RBO423WRBR.G..G..A.GCR2243RCGWG..B.....RAR4133.BA.W....GC..R..14O5..A.B..G....RWRCL442CARBG.W.GG...R.R4222..ARBRG.R.C..WR.22O4C.RRR...W..A...B2343.A..GRRBRCWG..RRL242.ARR...C..W.RBR.4222.....A.C.BR..R.WOO11ARR.BRCRRW....GG1124..W...AB..R..C.GOL12W.RC.GR.AGG.R.BR2334.RGCA.R.GGB..WR.O311.CB.A..WG.G.RG..3334..A.RB...R.W...CL442R..BW...GRAG.CG.1444RBRR...AC..RR.GWL424..RW..CRR..A.BR.LL34....B..C..AW....O434..W..B..RC...RA.22O1.AR.C..RB.R.W.G.4113B...A.R..RW.C..R34L1A.RRRRB..GGRCR.W2LL4GC....GA...WR..B4L43G.ARR..W...GB.CGO334GBRRGWRCR.A..G.R2314G...WA.R..C.R.BR3324A.R.R.W.B.GCG.GROL32R..WBRCR..R.R.A.3222ACBW.G......R...4432WRCG..RR.G.BRARGLL12..GB.G.AGC..W...4441CR.R.RRARBR..RWG2213..WGCA..R.RB....LLL4..R..CB..RRRWA..2LO2.G.R..RAR..BC.WR2124B...W.C....R.RA.13O2AR...RG.GB.CWG..14O2A.G....WR..G.CB.33O3RG.C....A.W.GB..1442G..G.BRAG..RWRCR2234R.CRB...G..WGA.G4345.R...C.R.A...W.BO3L4GAR.W..GC.G..B.R4313..RA.B...C....W.1442..BR.W.R.R..ACR.4L12R...AR..RWBC.GR.1242.C....W.AR..BR..3132.ACG..R.W......BOO11.R.C.ABW..R.....3113.R...BRGA.RW.CR.1L34RG.....BC.GRR.AW1343..BRW...R..GC.A.33L3.BR..GC..RR.WA..O225G.R...BGG...RAWCLO13.GRA.CRG.BRW.R..O2L1RG..A.BRC.R..WGG1O12GWCR...RARBR.R..LL41..W.RRB.....CA.R1133W..RG..C.ARRR.B.LO13RGR.AW.B.C.RGR..3LL3C..AW.RGBG....GRL4L4.C.RBRAG.R.W.G..33L4R.BWG.R.A..G.C.R33L3.....BC..A....W.OO42.......RR.CGWAB.2LL3..BCW...AR......44L1.C.R.ARGWRG.RB..3324G.AR..C..RBW.G..4323WRG..B.G.R..GAC.OLL3.W...C.....R.B.A24O1GAC.W..RG....RB.O113...AWC...R..B.R.4O12R.R.CBARRW......L212.RCRG..RBGW.A.G.3L32WRR.....GCBA....3344....R.CRB...WA..14O4.GC.WRR..B...R.AO421.G..AR....B..GWCO114RA.W.....RC...RB33L3.BGGA...RR..RC.WLL31.BR........GWRAC1143..GBR..R.AWG.G.C13O2B.R.WRCR.RR..A..12L2G.BRARRR...C.WR.2LL3.R..BGAW.C.RGRR.LL43...R.WR..B.A..C.O312..BW......R.CA..4412...RARCRGRB.W.RR32L3CAR..R.WGRGBG..R2134..CRAGR...B..WR.23O3BR..GARC.GG.WR.RL335...RB.GAG..R.CWG3OL3RR.B.C.RG.R.W.ARLLL1RRA..CRR.R.W.RBG2LL3.RRARB.GGC..WG..O224G...WBC.GR..A...2335.R..C.A.BG...R.W3LO1.B..GRRCW...G.AR11O4RB..A..W.C......3OO4AR.GG..R.CB.WRG.23O5GG...W.A..C.B..RLOO5G.B.RW..C..R..A.OL44.G..RRCGB.A.R.GWOLL1BRGC..RG.ARGW...O115.RB.RA....CG...W3LO4...A...GGBC..W.RO3O2WCG..G..BR..RAG.22O3RB....R.R.CW.RAR1235AGR...GR..B.CGW.3LO3WR.R..ABR..GCRG.O211RGB.WA....CRGGR.3333..RBGC...G..A..W4244C.R.GAG.R.W..B..LL44RRC..B.G.WG.AR..4314R.G.BACR..RG..W.3244.R..RGBRGGA.RCWR23L4..CR.AGBW..R....3323C.G..BG.ARW.R...4224R.GRGWB.....A..C34O3..GWA...RBRG.RRC1242.RR.BA..RR..GWC.2LL1A.R.GRCRBRG.WG..2222BWGCR.G.G.....AR1413AG.B.RWRRR.GGRCR2L32A.GC....RBWG....4411..RC.WR.BRG.R.RA22L1A..W.R..R.C.RBG.3332..RA.WB.CG.R.G..1143C.R.GAR.W.....BR2245RB...RC..W.A....OL21B...A.RGR.C...W.1333...WGCR.RB.G.AR.O234..W.RBR.GG....CAOL44RA.....CRBR.R..WLOL1...RW.AB..GGC...3333..GW....CBARG.R.L444.BW....RGRA..R.CO324R..G.BAG.CR.R.RWOLL5.WAG.GR..C.R.RBRLO24RR..GBRCR.W..R.A23L5.A.GR...CRW..GB.O324.B..GW.G.RARR.C.4321RBRGRG.WC..A.R.RLLL5W.B..RG...C.A.GROOL5CB.G...RR.AG.GWR14L3GWCR.R...A.RB.RGLL32..GW.GCRGRA.B...1332RCGWAR..GR.RGRBRL233W..GRRCG..R.B..A4323RR.C.AW..R.....BOLL3RCR.A.RG..W.GG.B2LL3..RB.....C...AW.33L2R.GRBRCRRRW.RA.GL215...W.AR.R.GC.B..OL42RWRCAR..GR.RGRB.2LL3.RWR..RCRARR..GB2415.RR..ARBG...WRCRLO22R.RCA.G...RG.WBG22O1.R..RAR..BR.RW.CL113G.RC......B.AW.R3344AR.GG.W.R...CBG.13L4RB.R..W..CRGA.G.23O4B.G...W..AR.RC..24O4B...AG...C.RWG..4343A...G.W..RB..C.R1341...WGBR..RGA...C1143...W.AR...CR.RB.23O3WRGC.RGRRAR....B3212.G..W...C.RBAR.R31L1..CR.BRRWR.AGG.R3224..A..GCRGB...W..O4L2GRR.BCAR.W..R...13L4A.RC....GWB.R.R.34L1..R...CA.RBW..R.L115C..GR.A.RBRRG.W.34L4RBC..G..W.ARG..G23O3B...RR..C.A.GR.WL1O4CRW.A.GBR.......L1O3..W....AGRGRGCBR42L1G.A...RR.W.CBRRRL222GB....W..C..A.GG4445.BG..R..A.CRR.GW3LO2RRARB.....WGG.CRLLL3RRR.ABGW.GCR.GR.3234.B.RR.R.GC..WRAGO3L4RBGRW...G.ARRCR.13O1ABGWRR..CR..RG.G2113.RR.R.CGR..BWA..3344GR.R..WG.CG.ARRB34L2..RG.CBG.WRR...A22O3...ACWRG.RG.GB.RL4L5....W..GACGB....4LO5WRR.R.ARB...R..C2LO4...GWA.G.CBRG...LOO3B.W.GGR.RC...RRAO224.B..W...R.RCRA..OL41.B..RR.AC....GWR3334W...R..B.RGRGCAGL412RB..G..GW.GR.A.C1OO3R.R.B.CRGWGA....22O3R.A..CR.RR.G.WB.LLO2..B..R..C..GWAR.4222W.......R..ACGBR3133RCAR...GWRB.....1231AR...RR..WGC..RBL114..C.....BRW...A.44L3.A.RC.G.RB..W...33O4....ARG.RWC.RBGR23L2G...G.B..RC.W.A.1143.B...C.RR.W.AR..4314R.C....A.WG..RBR3144...RR.BWGA..C.R.LLL4R.B..GGAW....RCGO343W.R.RAGRBRC.R..G1234R..B.CRRRRA.WG..O2L3RCRG.R..B.AW..R.OL14W.GAC.GG.....BR.3444GC.RB.R...W....A4345RCWBGGA.G.......LL32.WRA....BRCR..R.4222..BRR....R.CAGGW33O4.AB.WR.........C13O3.RBW.A.R..R..G.C3143C..R.R..RA.WGBGG1343.B..C..WRA...R..14O4RC.......RGRB.AW3LO4..RGRA..RRGBGC.WOL12AR....G.GRCG.BRW22O4.RR..AB.RW...C..1LO1RRWGGAB.R.RRG..CLL25.CRWGA.B.....G.ROL32W.R...A.BR...C..33O3G.BRARRR.GRCG.WR21L3G.GB.GAR.R...CW.3244RBG.C..R.W.A..GR3LO3.GRBG...A.WRR..CLO25RR.W.CG....A...B44L5..WR..C..BR.A...OL13..A.RGRRCGWGRBR.14L4...WR.RAC...R.B.3O13B......CR.ARGWG.1443.AR.....RGCBW.RR3233..A.B.RRR.RW.CR.3LL1RRCWABR..R.G....1213..G.C.R.BRAW.R..1LO4RRB.C..WR...GA.G4LL5..A.....RCWR..B.4LO5..G.RB.W.A...RC.4LL5G.AW.....C...RB.4233RG..BC.W...G.AG.1344RA.BG......WC..R24O1B......C.RAG..WR3332RA..C..RR.RBW.R.2LL3..RC.B...R.GA.W.1O42.GR....CAWRRR.B.3LL5R...C...R.A.B..W2O31R.C.BW.G..R.RA..3132..AR.W..R.RBC.GR33L3.WBR.R.RCRARG...2LL3.....C...RWR.A.B2243B......RWG..GARC33L4.GBRCR..RA.GW...14L2CGWR.RRB..G..AGR2333WGC.GRA.GB.R..R.2333A.C...R.WRGRGGBROLL1RG.WAG..RRB...RC2222GRBRC.R.G.AWGRR.L414.RA.B.C........WOLL3B..CA..........W2OO4BRRR...C.ARG..WRL343R.BRRCA..G.GGR.W13O3.AR.R.CR....WR.B1O34R..RG..BA.RGWC..3L31..B..W.G..RC.A.R3332.RRB.C..GAR..W..LLL1.WG.RARGRB.C.R.R1222...A..C...R..BWGO1O3CRRR..BGRARGW.R.LL24.WRGG.A..B.C.RRR32O3.R.WA.R.RB.G..C.13O4....W.C..R..RBAR31L3CAGR.R.R...B.W..3325.GRC...G.BA.W..RLO35..W....CBR.G..AG44L3CB..GRGARW......O231GR...A.G.RB...WC2222RCRGWRG.AR...RBR2L13..GB.R..RA.RWC.G4325B..G.C.W.AG.GR..4LO1WRG.G..B.ARC.R..3114.R.RC.BR.W.G..A.OL42.A...RC.BWR.R...4223W......B..RRARC.4L13R.C..R.RA...W..B13O5GG..W.ARB...GRC.OOL1GGR..RBR.CR.RAW.2113......RC..RAB..W12O4....WBC..R....AR3L35RW.R.RRGCRGAGB..42L4....B.....RWC.A.3L44GG..C.AW.B.GR...OO31BRG..R...AR.W.CR2225R.AR.B..C.G...W.4LL4.ARGG.C.....B.GWO442RA..RG.R.GCGRBWRLLL5.W.A...R..BRC...L435RBG.W.C.AG.RRG..O322WC...RG...AB....1O14R..RC.A.WR..B...OL41.AR..R.WG.BR.RC.1313..RGARGCR...WGB.4325W.G..GC..A.G..BR4422..R.RRCBA....W.R33L4WGR.RBCR....RA..L3L3.GB.RR.CA.GR.RGWLL45.G.WGCR.AG.BR...O424.........GB.CWA.3L32AC.R.R.....BW..RL332RB.GRGRRGCA.R.RWLL23GCR..GARWR....BRO222RA.RC.RR.RB...W.3LL3RG...A.WB..R...CLOO1RA..B.WRR.RC....2224.C.W..RB...AG..R1LO";
+const TOTAL = RAW.length/20;
+const STORE_KEY = 'three-pigs-cleared';
+const $ = id=>document.getElementById(id);
+
+/* ---------- 存檔：已連續過關數 ---------- */
+function loadCleared(){ try{ return Math.min(TOTAL, parseInt(localStorage.getItem(STORE_KEY))||0) }catch(e){ return 0 } }
+function saveCleared(n){ try{ localStorage.setItem(STORE_KEY, String(n)) }catch(e){} }
+let cleared = loadCleared();
+
+/* ---------- 角色圖案 ---------- */
+function pigSVG(style){
+  let acc = '', eyes = `
+    <circle cx="38" cy="46" r="4" fill="#4b4566"/><circle cx="62" cy="46" r="4" fill="#4b4566"/>
+    <circle cx="39.5" cy="44.5" r="1.3" fill="#fff"/><circle cx="63.5" cy="44.5" r="1.3" fill="#fff"/>`;
+  if(style==='A'){ // 紅色小帽子
+    acc = `<g transform="rotate(-10 50 24)">
+      <ellipse cx="50" cy="27" rx="21" ry="5.5" fill="#e0483a" stroke="#a8302a" stroke-width="2.5"/>
+      <path d="M38 27 L39 8 Q50 3 61 8 L62 27Z" fill="#e0483a" stroke="#a8302a" stroke-width="2.5" stroke-linejoin="round"/>
+      <rect x="38.5" y="19" width="23" height="5" fill="#ffd166"/>
+    </g>`;
+  }else if(style==='B'){ // 領結
+    acc = `<g transform="translate(50 87)">
+      <path d="M-3 0 L-17 -8 Q-20 0 -17 8Z" fill="#4f86d9" stroke="#2f5fa8" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M3 0 L17 -8 Q20 0 17 8Z" fill="#4f86d9" stroke="#2f5fa8" stroke-width="2.5" stroke-linejoin="round"/>
+      <circle r="5" fill="#6fa0ea" stroke="#2f5fa8" stroke-width="2.5"/>
+      <circle cx="-11" cy="-1" r="1.6" fill="#fff"/><circle cx="11" cy="1" r="1.6" fill="#fff"/>
+    </g>`;
+  }else if(style==='C'){ // 眼鏡
+    eyes = `
+    <circle cx="37" cy="46" r="10.5" fill="#fff" fill-opacity=".55" stroke="#4b4566" stroke-width="3"/>
+    <circle cx="63" cy="46" r="10.5" fill="#fff" fill-opacity=".55" stroke="#4b4566" stroke-width="3"/>
+    <path d="M47.5 45 q2.5 -3 5 0" fill="none" stroke="#4b4566" stroke-width="3"/>
+    <path d="M26.5 44 L19 40 M73.5 44 L81 40" stroke="#4b4566" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="37" cy="47" r="3.4" fill="#4b4566"/><circle cx="63" cy="47" r="3.4" fill="#4b4566"/>
+    <circle cx="38.3" cy="45.7" r="1.1" fill="#fff"/><circle cx="64.3" cy="45.7" r="1.1" fill="#fff"/>`;
+  }
+  return `<svg viewBox="0 0 100 100">
+    <ellipse cx="50" cy="90" rx="26" ry="5" fill="rgba(0,0,0,.12)"/>
+    <path d="M22 34 L18 12 L40 24Z" fill="#f48fa8" stroke="#d46f88" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M78 34 L82 12 L60 24Z" fill="#f48fa8" stroke="#d46f88" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="50" cy="54" r="32" fill="#ffc4d2" stroke="#e89aae" stroke-width="3"/>
+    ${eyes}
+    <ellipse cx="50" cy="63" rx="13" ry="9.5" fill="#f48fa8" stroke="#d46f88" stroke-width="2.5"/>
+    <ellipse cx="45" cy="63" rx="2.6" ry="3.6" fill="#b0506a"/>
+    <ellipse cx="55" cy="63" rx="2.6" ry="3.6" fill="#b0506a"/>
+    <ellipse cx="27" cy="62" rx="5" ry="3.3" fill="#f7a0b0"/>
+    <ellipse cx="73" cy="62" rx="5" ry="3.3" fill="#f7a0b0"/>
+    ${acc}
+  </svg>`;
+}
+function wolfSVG(){
+  return `<svg viewBox="0 0 100 100">
+    <ellipse cx="50" cy="90" rx="26" ry="5" fill="rgba(0,0,0,.12)"/>
+    <path d="M20 40 L18 6 L44 26Z" fill="#8a8fa3" stroke="#5f6478" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M80 40 L82 6 L56 26Z" fill="#8a8fa3" stroke="#5f6478" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M24 16 L36 26 L26 32Z" fill="#f4b5c0"/>
+    <path d="M76 16 L64 26 L74 32Z" fill="#f4b5c0"/>
+    <path d="M14 54 C14 30 30 22 50 22 C70 22 86 30 86 54 C86 76 70 86 50 86 C30 86 14 76 14 54Z" fill="#9aa0b5" stroke="#5f6478" stroke-width="3"/>
+    <path d="M30 64 C30 54 40 50 50 50 C60 50 70 54 70 64 C70 76 60 82 50 82 C40 82 30 76 30 64Z" fill="#eef0f5"/>
+    <path d="M30 40 L42 44" stroke="#4b4566" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M70 40 L58 44" stroke="#4b4566" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="38" cy="50" r="4" fill="#4b4566"/><circle cx="62" cy="50" r="4" fill="#4b4566"/>
+    <circle cx="39.5" cy="48.5" r="1.3" fill="#fff"/><circle cx="63.5" cy="48.5" r="1.3" fill="#fff"/>
+    <ellipse cx="50" cy="60" rx="6.5" ry="4.5" fill="#3d3a4f"/>
+    <path d="M42 70 q8 6 16 0" fill="none" stroke="#4b4566" stroke-width="3" stroke-linecap="round"/>
+    <path d="M45 72 L47 77 L49 72Z" fill="#fff"/><path d="M51 72 L53 77 L55 72Z" fill="#fff"/>
+  </svg>`;
+}
+function groundSVG(type, idx){
+  const dark = ((idx>>2)+(idx&3))%2===0;
+  let s = `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="${dark?'#c9e59f':'#d6ecb0'}"/>`;
+  if(type==='G'){
+    s += `<g fill="none" stroke="#6fae3a" stroke-width="4" stroke-linecap="round">
+      <path d="M22 78 q-4 -16 -10 -22 M26 78 q0 -20 4 -28 M30 78 q6 -14 14 -18"/>
+      <path d="M58 70 q-4 -14 -10 -20 M62 70 q0 -18 4 -26 M66 70 q6 -12 12 -16"/>
+      <path d="M40 40 q-3 -10 -8 -14 M43 40 q1 -12 4 -18 M46 40 q4 -8 10 -12"/>
+    </g>`;
+  }else if(type==='R'){
+    s += `<ellipse cx="50" cy="80" rx="36" ry="7" fill="rgba(0,0,0,.14)"/>
+      <path d="M14 72 C10 54 22 30 44 26 C64 22 86 34 88 56 C90 72 78 80 52 80 C32 80 16 80 14 72Z" fill="#b9b3ab" stroke="#7d7770" stroke-width="3.5"/>
+      <path d="M28 46 C34 38 42 34 50 34" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      <path d="M58 60 C66 58 72 54 74 48" fill="none" stroke="#7d7770" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+      <circle cx="36" cy="64" r="3" fill="#7d7770" opacity=".5"/>`;
+  }
+  return s + `</svg>`;
+}
+const MATS = [
+  {name:'稻草', wall:'#f4d27a', edge:'#c79a2e', roof:'#d9a838', line:'#d8b052'},
+  {name:'木頭', wall:'#d9a070', edge:'#8f5a33', roof:'#a8683c', line:'#b87d4f'},
+  {name:'磚塊', wall:'#e88a6e', edge:'#a64a35', roof:'#b9503b', line:'#f3c0ae'}
+];
+function houseSVG(cells, mat){
+  const rows = Math.max(...cells.map(c=>c[0]))+1, cols = Math.max(...cells.map(c=>c[1]))+1;
+  const has = (r,c)=>cells.some(x=>x[0]===r&&x[1]===c);
+  const U = 100, pad = 6;
+  let s = `<svg viewBox="0 0 ${cols*U} ${rows*U}">`;
+  // walls
+  let walls = '', details = '', roofs = '', wins = '';
+  cells.forEach(([r,c])=>{
+    const x=c*U, y=r*U;
+    const l = has(r,c-1)?0:pad, rt = has(r,c+1)?0:pad, t = has(r-1,c)?0:pad, b = has(r+1,c)?0:pad;
+    walls += `<rect x="${x+l}" y="${y+t}" width="${U-l-rt}" height="${U-t-b}" fill="${mat.wall}"/>`;
+    // texture
+    if(mat===MATS[0]){
+      for(let i=0;i<5;i++) details += `<path d="M${x+14+i*17} ${y+40} l-4 ${48}" stroke="${mat.line}" stroke-width="3" stroke-linecap="round"/>`;
+    }else if(mat===MATS[1]){
+      for(let i=1;i<4;i++) details += `<path d="M${x+l} ${y+22+i*20} H${x+U-rt}" stroke="${mat.line}" stroke-width="3"/>`;
+    }else{
+      for(let i=0;i<4;i++){
+        const yy=y+30+i*16;
+        details += `<path d="M${x+l} ${yy} H${x+U-rt}" stroke="${mat.line}" stroke-width="2.5"/>`;
+        const off = i%2? 25:0;
+        for(let k=off;k<U;k+=50) details += `<path d="M${x+k+12} ${yy} v-16" stroke="${mat.line}" stroke-width="2.5"/>`;
+      }
+    }
+    if(!has(r-1,c)){
+      roofs += `<path d="M${x+(has(r,c-1)?0:0)} ${y+30} L${x+U/2} ${y-4} L${x+U} ${y+30}Z" fill="${mat.roof}" stroke="${mat.edge}" stroke-width="4" stroke-linejoin="round"/>`;
+      roofs += `<rect x="${x+(has(r,c-1)?0:2)}" y="${y+24}" width="${U-(has(r,c-1)?0:2)-(has(r,c+1)?0:2)}" height="10" rx="4" fill="${mat.roof}" stroke="${mat.edge}" stroke-width="3"/>`;
+    }
+    wins += `<circle cx="${x+U/2}" cy="${y+60}" r="27" fill="#fff8ea" stroke="${mat.edge}" stroke-width="4"/>`;
+  });
+  // outline
+  let outline = '';
+  cells.forEach(([r,c])=>{
+    const x=c*U, y=r*U;
+    if(!has(r,c-1)) outline += `<path d="M${x+pad} ${y+pad} V${y+U-(has(r+1,c)?0:pad)}" />`;
+    if(!has(r,c+1)) outline += `<path d="M${x+U-pad} ${y+pad} V${y+U-(has(r+1,c)?0:pad)}" />`;
+    if(!has(r+1,c)) outline += `<path d="M${x+(has(r,c-1)?0:pad)} ${y+U-pad} H${x+U-(has(r,c+1)?0:pad)}" />`;
+    if(!has(r-1,c)) outline += `<path d="M${x+(has(r,c-1)?0:pad)} ${y+pad} H${x+U-(has(r,c+1)?0:pad)}" />`;
+  });
+  // fill inner corners where L bends
+  cells.forEach(([r,c])=>{
+    const x=c*U,y=r*U;
+    if(has(r,c+1)&&has(r+1,c)&&!has(r+1,c+1)) walls += `<rect x="${x+U-pad}" y="${y+U-pad}" width="${pad}" height="${pad}" fill="${mat.wall}"/>`;
+    if(has(r,c-1)&&has(r+1,c)&&!has(r+1,c-1)) walls += `<rect x="${x}" y="${y+U-pad}" width="${pad}" height="${pad}" fill="${mat.wall}"/>`;
+    if(has(r,c+1)&&has(r-1,c)&&!has(r-1,c+1)) walls += `<rect x="${x+U-pad}" y="${y}" width="${pad}" height="${pad}" fill="${mat.wall}"/>`;
+    if(has(r,c-1)&&has(r-1,c)&&!has(r-1,c-1)) walls += `<rect x="${x}" y="${y}" width="${pad}" height="${pad}" fill="${mat.wall}"/>`;
+  });
+  s += `<g>${walls}</g><g fill="none">${details}</g>`;
+  s += `<g fill="none" stroke="${mat.edge}" stroke-width="4" stroke-linecap="round">${outline}</g>`;
+  s += roofs + wins + `</svg>`;
+  return s;
+}
+
+
+/* ---------- 房子形狀 ---------- */
+const BASE = {
+  '1':[[0,0]], '2':[[0,0],[0,1]], '3':[[0,0],[0,1],[0,2]],
+  'L':[[0,0],[1,0],[1,1]], 'O':[[0,0],[0,1],[1,0],[1,1]], '4':[[0,0],[0,1],[0,2],[0,3]]
+};
+const SHAPE_NAME = {'1':'小方屋','2':'兩格長屋','3':'三格長屋','L':'L 形屋','O':'大方屋','4':'四格長屋'};
+function norm(r){ const mr=Math.min(...r.map(x=>x[0])), mc=Math.min(...r.map(x=>x[1])); return r.map(([a,b])=>[a-mr,b-mc]).sort((p,q)=>p[0]-q[0]||p[1]-q[1]); }
+function rotate(cells){ return norm(cells.map(([a,b])=>[b,-a])); }
+function sameShape(a,b){ return JSON.stringify(a)===JSON.stringify(b); }
+const PLACE = {};
+for(const k in BASE){
+  const list=[]; const seen=new Set(); let s=norm(BASE[k]);
+  for(let t=0;t<4;t++){
+    const key=JSON.stringify(s);
+    if(!seen.has(key)){ seen.add(key);
+      for(let r=0;r<4;r++)for(let c=0;c<4;c++){
+        const cells=s.map(([a,b])=>[r+a,c+b]);
+        if(cells.every(([a,b])=>a<4&&b<4)) list.push(cells.map(([a,b])=>a*4+b).sort((x,y)=>x-y));
+      }
+    }
+    s=rotate(s);
+  }
+  PLACE[k]=list;
+}
+
+/* 解題（給提示用） */
+function solveLevel(g, H){
+  const pigs=[], blocked=new Set();
+  g.forEach((ch,i)=>{ if('ABC'.includes(ch)) pigs.push(i); if(ch==='R'||ch==='W') blocked.add(i); });
+  const permSet=new Set(); const P=(a,cur)=>{ if(!a.length){permSet.add(cur.join(''));return;} a.forEach((x,i)=>P(a.filter((_,j)=>j!==i),cur.concat(x))); }; P(H,[]);
+  for(const ps of permSet){
+    const perm=ps.split(''); const pick=[];
+    const rec=(i,used)=>{
+      if(i===3) return true;
+      for(const cells of PLACE[perm[i]]){
+        if(!cells.includes(pigs[i])) continue;
+        if(cells.some(x=>used.has(x)||blocked.has(x)||(pigs.includes(x)&&x!==pigs[i]))) continue;
+        pick.push({code:perm[i],cells}); const u2=new Set(used); cells.forEach(x=>u2.add(x));
+        if(rec(i+1,u2)) return true;
+        pick.pop();
+      }
+      return false;
+    };
+    if(rec(0,new Set())) return pick;
+  }
+  return null;
+}
+
+/* ---------- 遊戲 ---------- */
+let cur=0, grid=[], houses=[], drag=null, hintTimer=null, solved=false, solution=null;
+const board=$('board'), tray=$('tray');
+function cellPx(){ return board.getBoundingClientRect().width/4; }
+function levelData(i){ const s=RAW.substr(i*20,20); return {t:+s[0], g:s.slice(1,17).split(''), h:s.slice(17).split('')}; }
+const TIERS=[null,
+  {name:'入門',color:'#8cc66a'},{name:'簡單',color:'#d8b23a'},{name:'中等',color:'#f0a04b'},
+  {name:'偏難',color:'#e8876c'},{name:'困難',color:'#c9605a'}];
+function diffBadge(t){
+  const T=TIERS[t];
+  return `<span class="dname" style="color:${T.color}">${T.name}</span><span class="ddots">${[1,2,3,4,5].map(n=>`<i style="${n<=t?'background:'+T.color:''}"></i>`).join('')}</span>`;
+}
+
+function startLevel(i){
+  cur=i; solved=false; solution=null;
+  const L=levelData(i);
+  grid=L.g;
+  houses=L.h.map((t,k)=>({type:t, cells:norm(BASE[t]), pos:null, mat:MATS[k]}));
+  $('lvName').textContent=`第 ${i+1} 關`;
+  $('diff').innerHTML=diffBadge(L.t);
+  setTip(i===0?'把房子拖到小豬身上':'每間房子住一隻小豬，大野狼留在外面');
+  show('sGame');
+  render();
+}
+function occupied(except){
+  const m={};
+  houses.forEach((h,k)=>{ if(k!==except&&h.pos) h.cells.forEach(([r,c])=>m[(h.pos[0]+r)*4+h.pos[1]+c]=k); });
+  return m;
+}
+function canPlace(idx,cells,pos){
+  const occ=occupied(idx);
+  return cells.every(([r,c])=>{
+    const R=pos[0]+r, C=pos[1]+c;
+    if(R<0||R>3||C<0||C>3) return false;
+    const i=R*4+C;
+    return grid[i]!=='R' && occ[i]===undefined;
+  });
+}
+function render(){
+  board.innerHTML='';
+  const occ=occupied(-1);
+  for(let i=0;i<16;i++){
+    const d=document.createElement('div'); d.className='cell';
+    d.style.left=`calc(var(--cell)*${i%4})`; d.style.top=`calc(var(--cell)*${i>>2})`;
+    d.innerHTML=groundSVG(grid[i],i); board.appendChild(d);
+  }
+  const hl=document.createElement('div'); hl.className='layer'; hl.id='hlLayer'; board.appendChild(hl);
+  houses.forEach((h,k)=>{ if(h.pos) board.appendChild(makeHouseEl(h,k,'var(--cell)',h.pos)); });
+  const cl=document.createElement('div'); cl.className='layer'; board.appendChild(cl);
+  for(let i=0;i<16;i++){
+    const ch=grid[i]; if(!'ABCW'.includes(ch)) continue;
+    const d=document.createElement('div');
+    d.className='char'+(occ[i]!==undefined?' inside':''); d.id='ch'+i;
+    d.style.left=`calc(var(--cell)*${i%4})`; d.style.top=`calc(var(--cell)*${i>>2})`;
+    d.innerHTML= ch==='W'?wolfSVG():pigSVG(ch);
+    cl.appendChild(d);
+  }
+  tray.innerHTML='';
+  houses.forEach((h,k)=>{
+    const slot=document.createElement('div'); slot.className='slot'; slot.id='slot'+k;
+    if(!h.pos) slot.appendChild(makeHouseEl(h,k,'calc(var(--cell)*.4)',null));
+    tray.appendChild(slot);
+  });
+}
+function dims(cells){ return [Math.max(...cells.map(c=>c[0]))+1, Math.max(...cells.map(c=>c[1]))+1]; }
+function makeHouseEl(h,k,unit,pos){
+  const [rows,cols]=dims(h.cells);
+  const el=document.createElement('div'); el.className='house';
+  el.style.width=`calc(${unit}*${cols})`; el.style.height=`calc(${unit}*${rows})`;
+  if(pos){ el.style.left=`calc(var(--cell)*${pos[1]})`; el.style.top=`calc(var(--cell)*${pos[0]})`; }
+  el.innerHTML=houseSVG(h.cells,h.mat);
+  h.cells.forEach(([r,c])=>{
+    const hit=document.createElement('div'); hit.className='hit';
+    hit.style.left=(c/cols*100)+'%'; hit.style.top=(r/rows*100)+'%';
+    hit.style.width=(100/cols)+'%'; hit.style.height=(100/rows)+'%';
+    hit.addEventListener('pointerdown',e=>onDown(e,k,el,r,c));
+    el.appendChild(hit);
+  });
+  return el;
+}
+
+/* 拖曳 */
+function onDown(e,k,el,gr,gc){
+  if(solved) return;
+  e.preventDefault();
+  drag={k,el,gr,gc,sx:e.clientX,sy:e.clientY,moved:false,float:null,target:null,pid:e.pointerId};
+  window.addEventListener('pointermove',onMove,{passive:false});
+  window.addEventListener('pointerup',onUp);
+  window.addEventListener('pointercancel',onUp);
+}
+function onMove(e){
+  if(!drag||e.pointerId!==drag.pid) return;
+  e.preventDefault();
+  const h=houses[drag.k];
+  if(!drag.moved){
+    if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<8) return;
+    drag.moved=true;
+    const f=document.createElement('div'); f.className='floating';
+    const [rows,cols]=dims(h.cells), u=cellPx();
+    f.style.width=(u*cols)+'px'; f.style.height=(u*rows)+'px';
+    f.innerHTML=houseSVG(h.cells,h.mat);
+    document.body.appendChild(f); drag.float=f; drag.el.style.opacity='.25';
+  }
+  const u=cellPx();
+  drag.float.style.left=(e.clientX-(drag.gc+.5)*u)+'px';
+  drag.float.style.top=(e.clientY-(drag.gr+.5)*u)+'px';
+  const b=board.getBoundingClientRect();
+  const R=Math.floor((e.clientY-b.top)/u), C=Math.floor((e.clientX-b.left)/u);
+  const hl=$('hlLayer'); hl.querySelectorAll('.gh').forEach(x=>x.remove());
+  drag.target=null;
+  if(R>=0&&R<=3&&C>=0&&C<=3){
+    const pos=[R-drag.gr,C-drag.gc];
+    const ok=canPlace(drag.k,h.cells,pos);
+    h.cells.forEach(([r,c])=>{
+      const rr=pos[0]+r, cc=pos[1]+c;
+      if(rr<0||rr>3||cc<0||cc>3) return;
+      const g=document.createElement('div'); g.className='gh '+(ok?'ok':'no');
+      g.style.left=`calc(var(--cell)*${cc})`; g.style.top=`calc(var(--cell)*${rr})`;
+      hl.appendChild(g);
+    });
+    if(ok) drag.target=pos;
+  }
+}
+function onUp(e){
+  if(!drag||e.pointerId!==drag.pid) return;
+  window.removeEventListener('pointermove',onMove);
+  window.removeEventListener('pointerup',onUp);
+  window.removeEventListener('pointercancel',onUp);
+  const d=drag; drag=null; const h=houses[d.k];
+  if(d.float) d.float.remove();
+  if(!d.moved){ rotateHouse(d.k); return; }
+  if(d.target){ h.pos=d.target; }
+  else{
+    const b=board.getBoundingClientRect();
+    const inside=e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom;
+    if(inside){ setTip('這裡蓋不下喔','bad'); } else { h.pos=null; }
+  }
+  render(); check();
+}
+function rotateHouse(k){
+  const h=houses[k];
+  const r1=rotate(h.cells);
+  if(sameShape(r1,h.cells)){ setTip(`${SHAPE_NAME[h.type]}轉了還是一樣喔`); return; }
+  if(!h.pos){ h.cells=r1; render(); return; }
+  // 以屋內的小豬（沒有就用第一格）為中心轉
+  const covered=h.cells.map(([r,c])=>[h.pos[0]+r,h.pos[1]+c]);
+  const anchor=covered.find(([r,c])=>'ABC'.includes(grid[r*4+c]))||covered[0];
+  let cells=h.cells;
+  for(let t=0;t<3;t++){
+    cells=rotate(cells);
+    if(sameShape(cells,h.cells)) continue;
+    for(const [a,b] of cells){
+      const pos=[anchor[0]-a,anchor[1]-b];
+      if(canPlace(k,cells,pos)){ h.cells=cells; h.pos=pos; render(); check(); return; }
+    }
+  }
+  setTip('這裡轉不過去，拖出來再轉看看','bad');
+}
+
+/* 判定 */
+function setTip(t,cls){ const el=$('tip'); el.textContent=t; el.className='tip'+(cls?' '+cls:''); }
+function check(){
+  const placed=houses.filter(h=>h.pos).length;
+  const occ=occupied(-1);
+  const wolfIdx=grid.indexOf('W');
+  if(occ[wolfIdx]!==undefined){ setTip('糟糕！大野狼跑進房子裡了','bad'); return; }
+  const counts=houses.map(()=>0);
+  grid.forEach((g,i)=>{ if('ABC'.includes(g)&&occ[i]!==undefined) counts[occ[i]]++; });
+  if(counts.some(n=>n>1)){ setTip('一間房子只能住一隻小豬','bad'); return; }
+  if(placed<houses.length){ setTip(`還有 ${houses.length-placed} 間房子沒蓋`); return; }
+  if(counts.some(n=>n===0)){ setTip('有一間房子裡沒有小豬','bad'); return; }
+  solved=true;
+  setTip('大野狼來了！','good');
+  const w=$('ch'+wolfIdx); if(w) w.classList.add('wolf-blow');
+  if(cur===cleared && cleared<TOTAL){ cleared++; saveCleared(cleared); }
+  setTimeout(()=>{
+    const last=cur===TOTAL-1;
+    $('winText').textContent=last?'全部關卡都完成了，小豬們好安全！':'大野狼怎麼吹都吹不倒';
+    $('winNext').style.display=last?'none':'';
+    $('winModal').classList.add('on');
+  },1450);
+}
+function hint(){
+  if(solved) return;
+  if(!solution) solution=solveLevel(grid,houses.map(h=>h.type));
+  if(!solution) return;
+  const occ=occupied(-1);
+  const target=solution.find(s=>{
+    const k=occ[s.cells[0]];
+    if(k===undefined) return true;
+    const h=houses[k];
+    const mine=h.cells.map(([r,c])=>(h.pos[0]+r)*4+h.pos[1]+c).sort((a,b)=>a-b);
+    return h.type!==s.code || mine.join()!==s.cells.join();
+  });
+  if(!target) return;
+  const hl=$('hlLayer'); clearTimeout(hintTimer);
+  hl.querySelectorAll('.hint').forEach(x=>x.remove());
+  target.cells.forEach(i=>{
+    const g=document.createElement('div'); g.className='hint';
+    g.style.left=`calc(var(--cell)*${i%4})`; g.style.top=`calc(var(--cell)*${i>>2})`;
+    hl.appendChild(g);
+  });
+  setTip(`把${SHAPE_NAME[target.code]}蓋在閃爍的位置`);
+  hintTimer=setTimeout(()=>hl.querySelectorAll('.hint').forEach(x=>x.remove()),2200);
+}
+
+/* ---------- 森林小徑地圖 ---------- */
+function mulberry(a){ return ()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+const NODE_POS=[[180,640],[255,525],[125,410],[240,295],[155,180]];
+const DECOR = {
+  tree:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="4" rx="26" ry="6" fill="rgba(0,0,0,.12)"/><rect x="-6" y="-24" width="12" height="28" rx="4" fill="#9a6a44"/><circle cx="0" cy="-42" r="26" fill="#5fa04a"/><circle cx="-14" cy="-32" r="16" fill="#6fb257"/><circle cx="12" cy="-50" r="12" fill="#7cc062"/></g>`,
+  pine:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="4" rx="20" ry="5" fill="rgba(0,0,0,.12)"/><rect x="-5" y="-14" width="10" height="18" rx="3" fill="#8a5d3b"/><path d="M0 -70 L22 -36 L12 -36 L28 -12 L-28 -12 L-12 -36 L-22 -36Z" fill="#4c8f4a" stroke="#3b7339" stroke-width="3" stroke-linejoin="round"/></g>`,
+  bush:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="3" rx="24" ry="5" fill="rgba(0,0,0,.1)"/><circle cx="-12" cy="-8" r="12" fill="#6fae4a"/><circle cx="10" cy="-9" r="13" fill="#78b853"/><circle cx="0" cy="-16" r="12" fill="#86c45f"/><circle cx="-4" cy="-12" r="2.5" fill="#e0483a"/><circle cx="9" cy="-6" r="2.5" fill="#e0483a"/></g>`,
+  flower:(x,y,s)=>{ const cs=['#f48fa8','#ffd166','#fff','#b08cf0']; const c=cs[Math.floor((x*7+y)%4)];
+    return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0 V-16" stroke="#5e9a3a" stroke-width="3"/><path d="M0 -6 q8 -4 10 -10" fill="none" stroke="#5e9a3a" stroke-width="3"/>${[0,72,144,216,288].map(a=>`<circle cx="${Math.cos(a*Math.PI/180)*6}" cy="${-20+Math.sin(a*Math.PI/180)*6}" r="5" fill="${c}"/>`).join('')}<circle cx="0" cy="-20" r="4" fill="#f2a23a"/></g>`; },
+  mushroom:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="2" rx="14" ry="4" fill="rgba(0,0,0,.1)"/><rect x="-5" y="-14" width="10" height="16" rx="4" fill="#fff4e4"/><path d="M-16 -12 Q0 -36 16 -12Z" fill="#e0483a"/><circle cx="-6" cy="-20" r="3" fill="#fff"/><circle cx="6" cy="-17" r="2.4" fill="#fff"/></g>`,
+  rabbit:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="2" rx="18" ry="4" fill="rgba(0,0,0,.12)"/><ellipse cx="-6" cy="-34" rx="4.5" ry="13" fill="#fff" stroke="#d9cfc6" stroke-width="2"/><ellipse cx="6" cy="-34" rx="4.5" ry="13" fill="#fff" stroke="#d9cfc6" stroke-width="2"/><ellipse cx="0" cy="-8" rx="15" ry="11" fill="#fff" stroke="#d9cfc6" stroke-width="2"/><circle cx="0" cy="-20" r="11" fill="#fff" stroke="#d9cfc6" stroke-width="2"/><circle cx="-4" cy="-21" r="1.8" fill="#4b4566"/><circle cx="4" cy="-21" r="1.8" fill="#4b4566"/><ellipse cx="0" cy="-17" rx="1.8" ry="1.3" fill="#f48fa8"/><ellipse cx="-7" cy="-17" rx="2.5" ry="1.6" fill="#f7a9a0"/><ellipse cx="7" cy="-17" rx="2.5" ry="1.6" fill="#f7a9a0"/></g>`,
+  squirrel:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="2" rx="16" ry="4" fill="rgba(0,0,0,.12)"/><path d="M8 -4 C26 -6 26 -36 12 -40 C4 -42 2 -30 10 -28 C16 -26 14 -14 6 -12Z" fill="#d98a48" stroke="#a8622e" stroke-width="2"/><ellipse cx="-2" cy="-10" rx="10" ry="11" fill="#e39a58" stroke="#a8622e" stroke-width="2"/><circle cx="-4" cy="-24" r="9" fill="#e39a58" stroke="#a8622e" stroke-width="2"/><path d="M-10 -30 L-10 -36 L-6 -31Z M0 -31 L2 -36 L3 -30Z" fill="#a8622e"/><circle cx="-7" cy="-25" r="1.7" fill="#4b4566"/><circle cx="-1" cy="-25" r="1.7" fill="#4b4566"/><ellipse cx="-4" cy="-8" rx="4" ry="5" fill="#ffe0bf"/><circle cx="-4" cy="-11" r="3" fill="#8a5d3b"/></g>`,
+  hedgehog:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="2" rx="18" ry="4" fill="rgba(0,0,0,.12)"/><path d="M-16 0 L-18 -10 L-12 -12 L-12 -20 L-5 -19 L-2 -26 L4 -21 L10 -25 L12 -17 L18 -16 L16 0Z" fill="#8a6a55" stroke="#634a3a" stroke-width="2" stroke-linejoin="round"/><path d="M8 0 C8 -10 14 -14 20 -10 L26 -6 C24 -2 20 0 8 0Z" fill="#f3dcc0" stroke="#634a3a" stroke-width="2"/><circle cx="17" cy="-8" r="1.6" fill="#4b4566"/><circle cx="26" cy="-6" r="1.8" fill="#4b4566"/></g>`,
+  bird:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="2" rx="12" ry="3" fill="rgba(0,0,0,.1)"/><ellipse cx="0" cy="-10" rx="11" ry="10" fill="#7cc4e8" stroke="#4d93b8" stroke-width="2"/><path d="M-4 -10 Q-12 -6 -8 -2" fill="#5aaed6"/><path d="M10 -12 L16 -10 L10 -8Z" fill="#f2a23a"/><circle cx="5" cy="-13" r="1.7" fill="#4b4566"/><ellipse cx="2" cy="-6" rx="4" ry="3" fill="#e9f6fd"/><path d="M-3 0 v3 M3 0 v3" stroke="#f2a23a" stroke-width="2"/></g>`,
+  snail:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="2" rx="16" ry="3" fill="rgba(0,0,0,.1)"/><path d="M-16 0 H16 Q20 0 20 -6 L18 -14" fill="#f3dcc0" stroke="#b08a6a" stroke-width="2"/><path d="M16 -14 L14 -22 M20 -14 L22 -22" stroke="#b08a6a" stroke-width="2"/><circle cx="14" cy="-22" r="1.8" fill="#4b4566"/><circle cx="22" cy="-22" r="1.8" fill="#4b4566"/><circle cx="-2" cy="-12" r="12" fill="#e8a8c8" stroke="#b9708f" stroke-width="2"/><path d="M-2 -12 m-6 0 a6 6 0 1 1 6 6" fill="none" stroke="#b9708f" stroke-width="2"/></g>`
+};
+const PLANTS=['tree','pine','bush','flower','mushroom','tree','pine','bush'];
+const ANIMALS=['rabbit','squirrel','hedgehog','bird','snail'];
+function pathD(pts){
+  let d=`M${pts[0][0]} ${pts[0][1]}`;
+  for(let i=0;i<pts.length-1;i++){
+    const p0=pts[Math.max(0,i-1)],p1=pts[i],p2=pts[i+1],p3=pts[Math.min(pts.length-1,i+2)];
+    const c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6], c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];
+    d+=` C${c1[0]} ${c1[1]} ${c2[0]} ${c2[1]} ${p2[0]} ${p2[1]}`;
+  }
+  return d;
+}
+function lockIcon(){ return `<path d="M-7 -4 V-9 a7 7 0 0 1 14 0 V-4" fill="none" stroke="#8f857a" stroke-width="3.5"/><rect x="-10" y="-5" width="20" height="15" rx="4" fill="#8f857a"/><circle cx="0" cy="2" r="2.5" fill="#d9d2c8"/>`; }
+
+function buildMap(){
+  const curLv=Math.min(cleared,TOTAL-1);
+  const start=curLv-2; // 前 2 關、目前、後 2 關
+  const rand=mulberry(start*9973+17);
+  const pts=[[200,800]].concat(NODE_POS,[[200,60],[175,-40]]);
+  let s=`<defs>
+    <linearGradient id="fogTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f3ec"/><stop offset=".45" stop-color="#f6f3ec" stop-opacity=".95"/><stop offset="1" stop-color="#f6f3ec" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fogBot" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f6f3ec"/><stop offset=".4" stop-color="#f6f3ec" stop-opacity=".95"/><stop offset="1" stop-color="#f6f3ec" stop-opacity="0"/></linearGradient>
+    <filter id="blur"><feGaussianBlur stdDeviation="9"/></filter>
+  </defs>
+  <rect width="360" height="760" fill="#a9d487"/>`;
+  // 地上的小草紋
+  for(let i=0;i<70;i++){ const x=rand()*360,y=rand()*760; s+=`<path d="M${x} ${y} q-2 -6 -5 -8 M${x+3} ${y} q0 -7 2 -10 M${x+6} ${y} q2 -5 6 -6" fill="none" stroke="#8fc06a" stroke-width="2" stroke-linecap="round"/>`; }
+  // 小徑
+  const d=pathD(pts);
+  s+=`<path d="${d}" fill="none" stroke="#c9a874" stroke-width="58" stroke-linecap="round"/>`;
+  s+=`<path d="${d}" fill="none" stroke="#ecd3a2" stroke-width="48" stroke-linecap="round"/>`;
+  s+=`<path d="${d}" fill="none" stroke="#f6e2b9" stroke-width="6" stroke-dasharray="2 20" stroke-linecap="round"/>`;
+  // 兩側裝飾
+  const items=[];
+  for(let y=150;y<=720;y+=70){
+    for(const side of [0,1]){
+      if(rand()<0.25) continue;
+      const x= side===0 ? 18+rand()*52 : 292+rand()*52;
+      const yy=y+rand()*20-10;
+      const isAnimal=rand()<0.3;
+      const kind=isAnimal?ANIMALS[Math.floor(rand()*ANIMALS.length)]:PLANTS[Math.floor(rand()*PLANTS.length)];
+      const sc=(kind==='tree'||kind==='pine')?0.8+rand()*0.35:0.9+rand()*0.3;
+      items.push({x,yy,kind,sc,flip:rand()<.5&&isAnimal});
+    }
+  }
+  items.sort((a,b)=>a.yy-b.yy).forEach(it=>{
+    let g=DECOR[it.kind](it.x,it.yy,it.sc);
+    if(it.flip) g=`<g transform="translate(${2*it.x} 0) scale(-1 1)">${g}</g>`;
+    s+=g;
+  });
+  // 關卡點
+  NODE_POS.forEach(([x,y],j)=>{
+    const lv=start+j;
+    if(lv<0||lv>=TOTAL) return;
+    const T=TIERS[levelData(lv).t];
+    s+=`<g transform="translate(${x} ${y+48})" pointer-events="none"><rect x="-26" y="-11" width="52" height="22" rx="11" fill="#fff" stroke="${T.color}" stroke-width="2.5"/><text y="5" text-anchor="middle" font-size="12.5" font-weight="bold" fill="${T.color}">${T.name}</text></g>`;
+    const state= lv<cleared ? 'done' : lv===curLv ? 'now' : 'lock';
+    if(state==='now'){
+      s+=`<g class="node" data-lv="${lv}" transform="translate(${x} ${y})">
+        <circle r="36" fill="#ffb48f" class="pulse"/>
+        <circle r="36" fill="#e8876c" stroke="#fff" stroke-width="5"/>
+        <text y="7" text-anchor="middle" font-size="${lv+1>=1000?19:24}" font-weight="bold" fill="#fff">${lv+1}</text>
+      </g>
+      <g class="bob" pointer-events="none"><g transform="translate(${x+(x<180?34:-86)} ${y-62}) scale(.52)">${pigSVG('A').replace('<svg','<svg width="100" height="100"')}</g></g>`;
+    }else if(state==='done'){
+      s+=`<g class="node" data-lv="${lv}" transform="translate(${x} ${y})">
+        <circle r="30" fill="#b6df95" stroke="#fff" stroke-width="5"/>
+        <circle r="30" fill="none" stroke="#6faa48" stroke-width="2"/>
+        <text y="5" text-anchor="middle" font-size="${lv+1>=1000?16:20}" font-weight="bold" fill="#4f7f30">${lv+1}</text>
+        <g transform="translate(20 -22)"><circle r="11" fill="#6faa48" stroke="#fff" stroke-width="3"/><path d="M-5 0 L-1 4 L6 -4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>
+      </g>`;
+    }else{
+      s+=`<g class="node lock" data-lv="${lv}" transform="translate(${x} ${y})">
+        <circle r="30" fill="#e6e0d6" stroke="#fff" stroke-width="5"/>
+        <g transform="translate(0 -4)">${lockIcon()}</g>
+        <text y="22" text-anchor="middle" font-size="11" font-weight="bold" fill="#9a9086">${lv+1}</text>
+      </g>`;
+    }
+  });
+  // 霧
+  s+=`<rect x="0" y="0" width="360" height="150" fill="url(#fogTop)"/>
+      <rect x="0" y="650" width="360" height="110" fill="url(#fogBot)"/>
+      <g filter="url(#blur)" fill="#f6f3ec" opacity=".9">
+        <g class="drift1"><ellipse cx="60" cy="110" rx="80" ry="30"/><ellipse cx="270" cy="95" rx="90" ry="32"/><ellipse cx="170" cy="70" rx="120" ry="34"/></g>
+        <g class="drift2"><ellipse cx="90" cy="690" rx="100" ry="30"/><ellipse cx="290" cy="705" rx="90" ry="28"/><ellipse cx="190" cy="740" rx="140" ry="34"/></g>
+      </g>`;
+  if(start<0){ const [sx,sy]=NODE_POS[-start-1]; s+=`<g transform="translate(${sx} ${sy+20})"><rect x="-3" y="-30" width="6" height="34" fill="#9a6a44"/><rect x="-28" y="-46" width="56" height="22" rx="6" fill="#d9a070" stroke="#8f5a33" stroke-width="3"/><text y="-30" text-anchor="middle" font-size="13" font-weight="bold" fill="#6b4a3a">起點</text></g>`; }
+  const svg=$('mapSvg'); svg.innerHTML=s;
+  svg.querySelectorAll('.node').forEach(n=>{
+    n.addEventListener('click',()=>{
+      const lv=+n.dataset.lv;
+      if(n.classList.contains('lock')){ n.classList.remove('nudge'); void n.getBBox(); n.classList.add('nudge'); return; }
+      startLevel(lv);
+    });
+  });
+  $('mapProg').textContent = cleared>=TOTAL ? '全部關卡都完成了' : `已過 ${cleared} 關`;
+  show('sMap');
+}
+
+/* ---------- 畫面切換 ---------- */
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id)); window.scrollTo(0,0); }
+$('goMap').onclick=buildMap;
+$('mapHome').onclick=()=>show('sTitle');
+$('backMap').onclick=buildMap;
+$('resetBtn').onclick=()=>startLevel(cur);
+$('hintBtn').onclick=hint;
+$('winMap').onclick=()=>{ $('winModal').classList.remove('on'); buildMap(); };
+$('winNext').onclick=()=>{ $('winModal').classList.remove('on'); startLevel(cur+1); };
+
+/* 首頁與過關插圖 */
+(function(){
+  const S=(svg)=>svg.replace('<svg','<svg width="100" height="100"');
+  $('heroArt').innerHTML=`
+    <ellipse cx="170" cy="184" rx="160" ry="12" fill="#cfe5a6"/>
+    <g transform="translate(18,70) scale(.9)">${S(houseSVG([[0,0]],MATS[0]))}</g>
+    <g transform="translate(122,58) scale(1.05)">${S(houseSVG([[0,0]],MATS[1]))}</g>
+    <g transform="translate(232,70) scale(.9)">${S(houseSVG([[0,0]],MATS[2]))}</g>
+    <g transform="translate(40,102) scale(.44)">${S(pigSVG('A'))}</g>
+    <g transform="translate(149,94) scale(.5)">${S(pigSVG('B'))}</g>
+    <g transform="translate(254,102) scale(.44)">${S(pigSVG('C'))}</g>`;
+  $('winArt').innerHTML=`
+    <g transform="translate(8,4)">${S(houseSVG([[0,0]],MATS[2]))}</g>
+    <g transform="translate(29,36) scale(.58)">${S(pigSVG('C'))}</g>
+    <g transform="translate(92,44) scale(.56)">${S(wolfSVG())}</g>
+    <path d="M90 60 q-6 -3 -12 0 M90 68 q-8 0 -14 3" stroke="#9aa0b5" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+})();
+</script>
+<script data-goatcounter="https://onepoint.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
