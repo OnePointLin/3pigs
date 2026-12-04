@@ -2,27 +2,32 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>三隻小豬蓋房子</title>
 <style>
   :root{
     --bg:#fdf3e7; --dot:#f1dcc6; --ink:#6b4a3a; --sub:#a08572;
     --card:#fffaf3; --line:#ecd9c4; --accent:#e8876c;
-    --cell:min(19vw,84px,11vh);
+    --app-h:100vh;
+    --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+    /* 格子大小：同時受螢幕寬度和高度限制，整個遊戲畫面剛好塞進一個螢幕 */
+    --cell:min(calc((100vw - 48px)/4), 84px, calc((var(--app-h) - var(--safe-t) - var(--safe-b) - 250px)/5.75));
   }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;width:100%}
   body{
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
     color:var(--ink);
     background-color:var(--bg);
     background-image:radial-gradient(var(--dot) 2px, transparent 2.5px);
     background-size:22px 22px;
-    touch-action:manipulation;
+    touch-action:none;
+    -webkit-text-size-adjust:100%;text-size-adjust:100%;
     user-select:none;-webkit-user-select:none;
-    overflow-x:hidden;
   }
-  .screen{display:none;min-height:100vh;flex-direction:column;align-items:center;padding:22px 14px 30px}
+  .screen{display:none;position:absolute;inset:0;height:var(--app-h);overflow:hidden;flex-direction:column;align-items:center;justify-content:center;
+    padding:calc(var(--safe-t) + 12px) 14px calc(var(--safe-b) + 12px)}
+  button{touch-action:manipulation}
   .screen.on{display:flex}
   h1{font-size:clamp(28px,8vw,40px);letter-spacing:4px;color:#d9735a;text-shadow:3px 3px 0 #fff;text-align:center}
   .sub{color:var(--sub);font-size:15px;margin-top:8px;text-align:center;line-height:1.7}
@@ -36,16 +41,36 @@
   .btn.small{padding:8px 16px;font-size:14px;letter-spacing:1px}
 
   /* 首頁 */
-  .hero{margin:18px 0 14px;width:min(86vw,340px)}
+  .hero{margin:0 0 10px;width:min(86vw,340px,calc(var(--app-h)*.42));flex-shrink:1}
   .rules{
     background:var(--card);border:3px solid var(--line);border-radius:24px;
     padding:16px 18px;max-width:380px;font-size:14.5px;line-height:1.8;margin:16px 0 22px;
   }
   .rules b{color:#d9735a}
 
+  @media (max-height:700px){
+    .rules{font-size:13px;line-height:1.65;padding:12px 14px;margin:10px 0 14px}
+    h1{font-size:26px}
+    .sub{font-size:13.5px;margin-top:4px}
+  }
+  @media (orientation:landscape) and (max-height:560px){
+    :root{--cell:min(calc((var(--app-h) - var(--safe-t) - var(--safe-b) - 50px)/4.3), calc((100vw - 60px)/9.5), 84px)}
+    #sGame.on{display:grid;grid-template-columns:auto auto;grid-auto-rows:min-content;column-gap:26px;row-gap:6px;
+      align-content:center;justify-content:center;justify-items:center}
+    #sGame .boardwrap{grid-column:1;grid-row:1 / span 6;align-self:center}
+    #sGame .topbar,#sGame .diff,#sGame .tip,#sGame .tray,#sGame .tools{grid-column:2}
+    #sGame .topbar{width:calc(var(--cell)*5.2)}
+    #sGame .tip{min-height:0;font-size:13px}
+    #sGame .tray{width:calc(var(--cell)*5.2);margin-top:4px}
+    #sGame .slot{height:calc(var(--cell)*1.5)}
+    #sGame .tools{margin-top:4px}
+    .hero{width:min(40vw,calc(var(--app-h)*.5))}
+    #sTitle.on{flex-wrap:wrap;flex-direction:row;align-content:center;column-gap:24px}
+    #sTitle .rules{font-size:12.5px;margin:6px 0;padding:10px 14px}
+  }
   /* 地圖 */
   #sMap{padding:0;justify-content:center;background:#f6f3ec}
-  .mapwrap{position:relative;width:min(100vw,420px,calc(100vh*360/760));aspect-ratio:360/760}
+  .mapwrap{position:relative;width:min(100vw,420px,calc((var(--app-h) - var(--safe-t) - var(--safe-b))*360/760));aspect-ratio:360/760}
   .mapwrap svg{position:absolute;inset:0;width:100%;height:100%;display:block}
   .maphead{position:absolute;left:0;right:0;top:2.5%;text-align:center;pointer-events:none}
   .maphead .t1{font-size:clamp(20px,6vw,26px);font-weight:bold;letter-spacing:3px;color:#5e8a3a;text-shadow:2px 2px 0 #fff}
@@ -66,11 +91,11 @@
   /* 遊戲 */
   .topbar{width:100%;max-width:420px;display:flex;align-items:center;justify-content:space-between;gap:8px}
   .lvname{font-size:22px;font-weight:bold;letter-spacing:2px;color:#d9735a}
-  .diff{display:flex;align-items:center;gap:8px;margin-top:10px;background:#fff;border:2px solid var(--line);border-radius:999px;padding:4px 14px}
+  .diff{display:flex;align-items:center;gap:8px;margin-top:8px;background:#fff;border:2px solid var(--line);border-radius:999px;padding:3px 14px}
   .diff .dname{font-weight:bold;font-size:14px;letter-spacing:2px}
   .ddots{display:flex;gap:3px}
   .ddots i{width:12px;height:6px;border-radius:3px;background:#eadccb}
-  .tip{min-height:46px;margin:8px 0 6px;text-align:center;font-size:15px;color:var(--sub);line-height:1.5;max-width:380px;display:flex;align-items:center}
+  .tip{min-height:40px;margin:4px 0 4px;text-align:center;font-size:15px;color:var(--sub);line-height:1.5;max-width:380px;display:flex;align-items:center}
   .tip.bad{color:#d0564a;font-weight:bold}
   .tip.good{color:#4f8f2f;font-weight:bold}
   .boardwrap{
@@ -93,14 +118,14 @@
   .hint{position:absolute;width:var(--cell);height:var(--cell);border-radius:10px;
         box-shadow:inset 0 0 0 4px #ffd166;background:rgba(255,209,102,.35);animation:blink .5s ease-in-out 4 alternate}
   @keyframes blink{from{opacity:.25}to{opacity:1}}
-  .tray{margin-top:22px;width:100%;max-width:420px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .tray{margin-top:16px;width:100%;max-width:420px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
   .slot{
-    height:calc(var(--cell)*1.8);border-radius:20px;border:3px dashed var(--line);
+    height:calc(var(--cell)*1.7);border-radius:20px;border:3px dashed var(--line);
     display:flex;align-items:center;justify-content:center;background:rgba(255,250,243,.7);
   }
   .slot .house{position:relative}
   .slot.flash{animation:blink .5s ease-in-out 4 alternate;border-color:#ffd166}
-  .tools{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;justify-content:center}
+  .tools{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;justify-content:center}
   .floating{position:fixed;z-index:50;pointer-events:none;filter:drop-shadow(0 10px 8px rgba(0,0,0,.25))}
   .floating svg{width:100%;height:100%;display:block;overflow:visible}
   .wolf-blow{animation:huff .45s ease-in-out 3}
@@ -418,7 +443,7 @@ function render(){
   tray.innerHTML='';
   houses.forEach((h,k)=>{
     const slot=document.createElement('div'); slot.className='slot'; slot.id='slot'+k;
-    if(!h.pos) slot.appendChild(makeHouseEl(h,k,'calc(var(--cell)*.4)',null));
+    if(!h.pos) slot.appendChild(makeHouseEl(h,k,'calc(var(--cell)*.36)',null));
     tray.appendChild(slot);
   });
 }
@@ -678,8 +703,31 @@ function buildMap(){
   show('sMap');
 }
 
+
+/* ---------- 適應螢幕、禁止縮放與捲動 ---------- */
+function fitScreen(){
+  const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  document.documentElement.style.setProperty('--app-h', Math.round(h)+'px');
+  window.scrollTo(0,0);
+}
+fitScreen();
+window.addEventListener('resize', fitScreen);
+window.addEventListener('orientationchange', ()=>setTimeout(fitScreen,200));
+if(window.visualViewport) window.visualViewport.addEventListener('resize', fitScreen);
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchstart',e=>{ if(e.touches.length>1) e.preventDefault(); },{passive:false});
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+let lastTouchEnd=0;
+document.addEventListener('touchend',e=>{
+  const now=Date.now();
+  if(now-lastTouchEnd<320 && !e.target.closest('button')) e.preventDefault();
+  lastTouchEnd=now;
+},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+document.addEventListener('wheel',e=>{ if(e.ctrlKey) e.preventDefault(); },{passive:false});
+document.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key)) e.preventDefault(); });
 /* ---------- 畫面切換 ---------- */
-function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id)); window.scrollTo(0,0); }
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id)); fitScreen(); }
 $('goMap').onclick=buildMap;
 $('mapHome').onclick=()=>show('sTitle');
 $('backMap').onclick=buildMap;
