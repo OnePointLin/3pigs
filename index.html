@@ -74,10 +74,10 @@
   .tip.bad{color:#d0564a;font-weight:bold}
   .tip.good{color:#4f8f2f;font-weight:bold}
   .boardwrap{
-    padding:10px;border-radius:26px;background:#a8d07a;
-    box-shadow:0 8px 0 #86b55a, inset 0 0 0 3px #95c267;
+    padding:10px;border-radius:30px;background:#cfe8c2;
+    box-shadow:0 8px 0 #b5d9a5;
   }
-  .board{position:relative;width:calc(var(--cell)*4);height:calc(var(--cell)*4);border-radius:16px;overflow:hidden}
+  .board{position:relative;width:calc(var(--cell)*4);height:calc(var(--cell)*4);border-radius:20px;overflow:hidden}
   .cell{position:absolute;width:var(--cell);height:var(--cell)}
   .cell svg{width:100%;height:100%;display:block}
   .layer{position:absolute;inset:0;pointer-events:none}
@@ -86,7 +86,7 @@
   .house .hit{position:absolute;pointer-events:auto;touch-action:none;cursor:grab}
   .char{position:absolute;width:var(--cell);height:var(--cell);transition:transform .25s}
   .char svg{width:100%;height:100%;display:block}
-  .char.inside{transform:scale(.56) translateY(6%)}
+  .char.inside{transform:scale(.68) translateY(5%)}
   .gh{position:absolute;width:var(--cell);height:var(--cell);border-radius:10px}
   .gh.ok{background:rgba(255,255,255,.55);box-shadow:inset 0 0 0 3px #fff}
   .gh.no{background:rgba(224,82,74,.35);box-shadow:inset 0 0 0 3px #e0524a}
@@ -186,137 +186,127 @@ let cleared = loadCleared();
 
 /* ---------- 角色圖案 ---------- */
 function pigSVG(style){
-  let acc = '', eyes = `
-    <circle cx="38" cy="46" r="4" fill="#4b4566"/><circle cx="62" cy="46" r="4" fill="#4b4566"/>
-    <circle cx="39.5" cy="44.5" r="1.3" fill="#fff"/><circle cx="63.5" cy="44.5" r="1.3" fill="#fff"/>`;
+  let eyes = `<circle cx="38" cy="50" r="3.8" fill="#4a3a3a"/><circle cx="62" cy="50" r="3.8" fill="#4a3a3a"/>`;
+  let acc = '';
   if(style==='A'){ // 紅色小帽子
-    acc = `<g transform="rotate(-10 50 24)">
-      <ellipse cx="50" cy="27" rx="21" ry="5.5" fill="#e0483a" stroke="#a8302a" stroke-width="2.5"/>
-      <path d="M38 27 L39 8 Q50 3 61 8 L62 27Z" fill="#e0483a" stroke="#a8302a" stroke-width="2.5" stroke-linejoin="round"/>
-      <rect x="38.5" y="19" width="23" height="5" fill="#ffd166"/>
+    acc = `<g transform="rotate(-8 50 22)">
+      <ellipse cx="50" cy="26" rx="20" ry="5" fill="#d9483a"/>
+      <rect x="38" y="6" width="24" height="21" rx="5" fill="#e8553f"/>
+      <rect x="38" y="17" width="24" height="5.5" fill="#ffcf5a"/>
     </g>`;
   }else if(style==='B'){ // 領結
-    acc = `<g transform="translate(50 87)">
-      <path d="M-3 0 L-17 -8 Q-20 0 -17 8Z" fill="#4f86d9" stroke="#2f5fa8" stroke-width="2.5" stroke-linejoin="round"/>
-      <path d="M3 0 L17 -8 Q20 0 17 8Z" fill="#4f86d9" stroke="#2f5fa8" stroke-width="2.5" stroke-linejoin="round"/>
-      <circle r="5" fill="#6fa0ea" stroke="#2f5fa8" stroke-width="2.5"/>
-      <circle cx="-11" cy="-1" r="1.6" fill="#fff"/><circle cx="11" cy="1" r="1.6" fill="#fff"/>
+    acc = `<g transform="translate(50 89)">
+      <path d="M-2 0 L-16 -8 Q-19 0 -16 8Z" fill="#6b9be0"/>
+      <path d="M2 0 L16 -8 Q19 0 16 8Z" fill="#6b9be0"/>
+      <rect x="-5" y="-5" width="10" height="10" rx="4" fill="#4f7fcc"/>
     </g>`;
   }else if(style==='C'){ // 眼鏡
     eyes = `
-    <circle cx="37" cy="46" r="10.5" fill="#fff" fill-opacity=".55" stroke="#4b4566" stroke-width="3"/>
-    <circle cx="63" cy="46" r="10.5" fill="#fff" fill-opacity=".55" stroke="#4b4566" stroke-width="3"/>
-    <path d="M47.5 45 q2.5 -3 5 0" fill="none" stroke="#4b4566" stroke-width="3"/>
-    <path d="M26.5 44 L19 40 M73.5 44 L81 40" stroke="#4b4566" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="37" cy="47" r="3.4" fill="#4b4566"/><circle cx="63" cy="47" r="3.4" fill="#4b4566"/>
-    <circle cx="38.3" cy="45.7" r="1.1" fill="#fff"/><circle cx="64.3" cy="45.7" r="1.1" fill="#fff"/>`;
+      <circle cx="37" cy="49" r="10" fill="#fff" fill-opacity=".5" stroke="#5a4646" stroke-width="2.6"/>
+      <circle cx="63" cy="49" r="10" fill="#fff" fill-opacity=".5" stroke="#5a4646" stroke-width="2.6"/>
+      <path d="M47 48 q3 -3 6 0" fill="none" stroke="#5a4646" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="37" cy="50" r="3.4" fill="#4a3a3a"/><circle cx="63" cy="50" r="3.4" fill="#4a3a3a"/>`;
   }
   return `<svg viewBox="0 0 100 100">
-    <ellipse cx="50" cy="90" rx="26" ry="5" fill="rgba(0,0,0,.12)"/>
-    <path d="M22 34 L18 12 L40 24Z" fill="#f48fa8" stroke="#d46f88" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M78 34 L82 12 L60 24Z" fill="#f48fa8" stroke="#d46f88" stroke-width="3" stroke-linejoin="round"/>
-    <circle cx="50" cy="54" r="32" fill="#ffc4d2" stroke="#e89aae" stroke-width="3"/>
+    <ellipse cx="50" cy="92" rx="28" ry="5" fill="#8cc66a" opacity=".35"/>
+    <path d="M17 40 Q14 18 22 14 Q30 14 40 26Z" fill="#f4a8ae"/>
+    <path d="M83 40 Q86 18 78 14 Q70 14 60 26Z" fill="#f4a8ae"/>
+    <path d="M21 33 Q20 21 24 19 Q29 20 34 26Z" fill="#ef8f9c"/>
+    <path d="M79 33 Q80 21 76 19 Q71 20 66 26Z" fill="#ef8f9c"/>
+    <circle cx="50" cy="56" r="34" fill="#f9c6c4"/>
+    <ellipse cx="50" cy="56" rx="34" ry="34" fill="none"/>
     ${eyes}
-    <ellipse cx="50" cy="63" rx="13" ry="9.5" fill="#f48fa8" stroke="#d46f88" stroke-width="2.5"/>
-    <ellipse cx="45" cy="63" rx="2.6" ry="3.6" fill="#b0506a"/>
-    <ellipse cx="55" cy="63" rx="2.6" ry="3.6" fill="#b0506a"/>
-    <ellipse cx="27" cy="62" rx="5" ry="3.3" fill="#f7a0b0"/>
-    <ellipse cx="73" cy="62" rx="5" ry="3.3" fill="#f7a0b0"/>
+    <ellipse cx="50" cy="64" rx="12" ry="8.5" fill="#f3a2ab"/>
+    <ellipse cx="45.5" cy="64" rx="2.2" ry="3" fill="#c96b78"/>
+    <ellipse cx="54.5" cy="64" rx="2.2" ry="3" fill="#c96b78"/>
+    <path d="M43 75 Q50 81 57 75" fill="none" stroke="#5a4040" stroke-width="2.6" stroke-linecap="round"/>
+    <ellipse cx="26" cy="64" rx="6" ry="4" fill="#f59aa4" opacity=".8"/>
+    <ellipse cx="74" cy="64" rx="6" ry="4" fill="#f59aa4" opacity=".8"/>
     ${acc}
   </svg>`;
 }
 function wolfSVG(){
   return `<svg viewBox="0 0 100 100">
-    <ellipse cx="50" cy="90" rx="26" ry="5" fill="rgba(0,0,0,.12)"/>
-    <path d="M20 40 L18 6 L44 26Z" fill="#8a8fa3" stroke="#5f6478" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M80 40 L82 6 L56 26Z" fill="#8a8fa3" stroke="#5f6478" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M24 16 L36 26 L26 32Z" fill="#f4b5c0"/>
-    <path d="M76 16 L64 26 L74 32Z" fill="#f4b5c0"/>
-    <path d="M14 54 C14 30 30 22 50 22 C70 22 86 30 86 54 C86 76 70 86 50 86 C30 86 14 76 14 54Z" fill="#9aa0b5" stroke="#5f6478" stroke-width="3"/>
-    <path d="M30 64 C30 54 40 50 50 50 C60 50 70 54 70 64 C70 76 60 82 50 82 C40 82 30 76 30 64Z" fill="#eef0f5"/>
-    <path d="M30 40 L42 44" stroke="#4b4566" stroke-width="3.5" stroke-linecap="round"/>
-    <path d="M70 40 L58 44" stroke="#4b4566" stroke-width="3.5" stroke-linecap="round"/>
-    <circle cx="38" cy="50" r="4" fill="#4b4566"/><circle cx="62" cy="50" r="4" fill="#4b4566"/>
-    <circle cx="39.5" cy="48.5" r="1.3" fill="#fff"/><circle cx="63.5" cy="48.5" r="1.3" fill="#fff"/>
-    <ellipse cx="50" cy="60" rx="6.5" ry="4.5" fill="#3d3a4f"/>
-    <path d="M42 70 q8 6 16 0" fill="none" stroke="#4b4566" stroke-width="3" stroke-linecap="round"/>
-    <path d="M45 72 L47 77 L49 72Z" fill="#fff"/><path d="M51 72 L53 77 L55 72Z" fill="#fff"/>
+    <ellipse cx="50" cy="92" rx="28" ry="5" fill="#8cc66a" opacity=".35"/>
+    <path d="M16 44 Q12 16 20 8 Q32 12 42 26Z" fill="#9aa0b6"/>
+    <path d="M84 44 Q88 16 80 8 Q68 12 58 26Z" fill="#9aa0b6"/>
+    <path d="M21 34 Q20 19 23 15 Q30 18 35 26Z" fill="#f2b8c0"/>
+    <path d="M79 34 Q80 19 77 15 Q70 18 65 26Z" fill="#f2b8c0"/>
+    <path d="M14 56 C14 32 30 22 50 22 C70 22 86 32 86 56 C86 78 70 88 50 88 C30 88 14 78 14 56Z" fill="#aeb3c6"/>
+    <path d="M31 67 C31 57 40 53 50 53 C60 53 69 57 69 67 C69 78 60 84 50 84 C40 84 31 78 31 67Z" fill="#eef0f5"/>
+    <path d="M30 42 L42 46" stroke="#4a3a3a" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M70 42 L58 46" stroke="#4a3a3a" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="38" cy="52" r="3.8" fill="#4a3a3a"/><circle cx="62" cy="52" r="3.8" fill="#4a3a3a"/>
+    <ellipse cx="50" cy="62" rx="6.5" ry="4.5" fill="#4a3a4a"/>
+    <path d="M42 72 Q50 78 58 72" fill="none" stroke="#4a3a3a" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M45.5 73.5 L47.5 78 L49.5 74.5Z" fill="#fff"/><path d="M50.5 74.5 L52.5 78 L54.5 73.5Z" fill="#fff"/>
+    <ellipse cx="27" cy="64" rx="5" ry="3.3" fill="#f2b8c0" opacity=".6"/>
+    <ellipse cx="73" cy="64" rx="5" ry="3.3" fill="#f2b8c0" opacity=".6"/>
   </svg>`;
 }
 function groundSVG(type, idx){
   const dark = ((idx>>2)+(idx&3))%2===0;
-  let s = `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="${dark?'#c9e59f':'#d6ecb0'}"/>`;
+  let s = `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="${dark?'#dcefcf':'#e7f5dd'}"/>`;
   if(type==='G'){
-    s += `<g fill="none" stroke="#6fae3a" stroke-width="4" stroke-linecap="round">
-      <path d="M22 78 q-4 -16 -10 -22 M26 78 q0 -20 4 -28 M30 78 q6 -14 14 -18"/>
-      <path d="M58 70 q-4 -14 -10 -20 M62 70 q0 -18 4 -26 M66 70 q6 -12 12 -16"/>
-      <path d="M40 40 q-3 -10 -8 -14 M43 40 q1 -12 4 -18 M46 40 q4 -8 10 -12"/>
+    s += `<g fill="#9bcf78">
+      <path d="M14 76 Q14 58 20 52 Q22 64 24 76Z"/><path d="M22 76 Q26 54 34 48 Q32 64 30 76Z"/><path d="M8 76 Q6 64 10 58 Q14 68 16 76Z"/>
+      <path d="M58 66 Q58 48 64 42 Q66 54 68 66Z"/><path d="M66 66 Q70 46 78 40 Q76 56 74 66Z"/><path d="M52 66 Q50 54 54 48 Q58 58 60 66Z"/>
+      <path d="M36 38 Q36 26 40 22 Q42 30 43 38Z"/><path d="M42 38 Q45 24 51 20 Q49 32 48 38Z"/>
     </g>`;
   }else if(type==='R'){
-    s += `<ellipse cx="50" cy="80" rx="36" ry="7" fill="rgba(0,0,0,.14)"/>
-      <path d="M14 72 C10 54 22 30 44 26 C64 22 86 34 88 56 C90 72 78 80 52 80 C32 80 16 80 14 72Z" fill="#b9b3ab" stroke="#7d7770" stroke-width="3.5"/>
-      <path d="M28 46 C34 38 42 34 50 34" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
-      <path d="M58 60 C66 58 72 54 74 48" fill="none" stroke="#7d7770" stroke-width="3" stroke-linecap="round" opacity=".6"/>
-      <circle cx="36" cy="64" r="3" fill="#7d7770" opacity=".5"/>`;
+    s += `<ellipse cx="50" cy="82" rx="36" ry="6" fill="#8cc66a" opacity=".35"/>
+      <path d="M14 74 C10 56 22 32 44 28 C64 24 86 36 88 58 C90 74 78 80 52 80 C32 80 16 80 14 74Z" fill="#cdc7bf"/>
+      <path d="M22 72 C40 76 70 76 86 66 C84 76 74 80 52 80 C34 80 20 80 22 72Z" fill="#b9b2a9"/>
+      <ellipse cx="40" cy="44" rx="12" ry="6" fill="#e6e1da" transform="rotate(-20 40 44)"/>`;
   }
   return s + `</svg>`;
 }
 const MATS = [
-  {name:'稻草', wall:'#f4d27a', edge:'#c79a2e', roof:'#d9a838', line:'#d8b052'},
-  {name:'木頭', wall:'#d9a070', edge:'#8f5a33', roof:'#a8683c', line:'#b87d4f'},
-  {name:'磚塊', wall:'#e88a6e', edge:'#a64a35', roof:'#b9503b', line:'#f3c0ae'}
+  {name:'稻草', wall:'#fdf0c8', frame:'#e8b94a', tex:'#efcf7a'},
+  {name:'木頭', wall:'#f6e1cd', frame:'#c48a5a', tex:'#e2bb98'},
+  {name:'磚塊', wall:'#fbe1d6', frame:'#d9705a', tex:'#f1b9a6'}
 ];
+/* 房子：淺色牆面 + 粗圓角框線 + 屋頂折線（比照圖示的風格） */
 function houseSVG(cells, mat){
-  const rows = Math.max(...cells.map(c=>c[0]))+1, cols = Math.max(...cells.map(c=>c[1]))+1;
-  const has = (r,c)=>cells.some(x=>x[0]===r&&x[1]===c);
-  const U = 100, pad = 6;
-  let s = `<svg viewBox="0 0 ${cols*U} ${rows*U}">`;
-  // walls
-  let walls = '', details = '', roofs = '', wins = '';
+  const rows=Math.max(...cells.map(c=>c[0]))+1, cols=Math.max(...cells.map(c=>c[1]))+1;
+  const has=(r,c)=>cells.some(x=>x[0]===r&&x[1]===c);
+  const U=100, P=9;
+  let walls='', tex='', frame='', roofs='', wins='';
   cells.forEach(([r,c])=>{
     const x=c*U, y=r*U;
-    const l = has(r,c-1)?0:pad, rt = has(r,c+1)?0:pad, t = has(r-1,c)?0:pad, b = has(r+1,c)?0:pad;
-    walls += `<rect x="${x+l}" y="${y+t}" width="${U-l-rt}" height="${U-t-b}" fill="${mat.wall}"/>`;
-    // texture
-    if(mat===MATS[0]){
-      for(let i=0;i<5;i++) details += `<path d="M${x+14+i*17} ${y+40} l-4 ${48}" stroke="${mat.line}" stroke-width="3" stroke-linecap="round"/>`;
-    }else if(mat===MATS[1]){
-      for(let i=1;i<4;i++) details += `<path d="M${x+l} ${y+22+i*20} H${x+U-rt}" stroke="${mat.line}" stroke-width="3"/>`;
-    }else{
-      for(let i=0;i<4;i++){
-        const yy=y+30+i*16;
-        details += `<path d="M${x+l} ${yy} H${x+U-rt}" stroke="${mat.line}" stroke-width="2.5"/>`;
-        const off = i%2? 25:0;
-        for(let k=off;k<U;k+=50) details += `<path d="M${x+k+12} ${yy} v-16" stroke="${mat.line}" stroke-width="2.5"/>`;
-      }
-    }
+    const l=has(r,c-1)?0:P, rt=has(r,c+1)?0:P, t=has(r-1,c)?0:P+14, b=has(r+1,c)?0:P;
+    walls+=`<rect x="${x+l}" y="${y+t}" width="${U-l-rt}" height="${U-t-b}" fill="${mat.wall}"/>`;
+    // 淡淡的材質
+    if(mat===MATS[0]) for(let i=0;i<4;i++) tex+=`<path d="M${x+20+i*20} ${y+30} v12 M${x+12+i*20} ${y+78} v10" stroke="${mat.tex}" stroke-width="3" stroke-linecap="round"/>`;
+    else if(mat===MATS[1]) tex+=`<path d="M${x+l+6} ${y+36} H${x+U-rt-6} M${x+l+6} ${y+88} H${x+U-rt-6}" stroke="${mat.tex}" stroke-width="3" stroke-linecap="round"/>`;
+    else tex+=`<rect x="${x+16}" y="${y+30}" width="18" height="8" rx="3" fill="${mat.tex}"/><rect x="${x+66}" y="${y+82}" width="18" height="8" rx="3" fill="${mat.tex}"/>`;
+    wins+=`<circle cx="${x+U/2}" cy="${y+60}" r="26" fill="#fffaf0"/>`;
     if(!has(r-1,c)){
-      roofs += `<path d="M${x+(has(r,c-1)?0:0)} ${y+30} L${x+U/2} ${y-4} L${x+U} ${y+30}Z" fill="${mat.roof}" stroke="${mat.edge}" stroke-width="4" stroke-linejoin="round"/>`;
-      roofs += `<rect x="${x+(has(r,c-1)?0:2)}" y="${y+24}" width="${U-(has(r,c-1)?0:2)-(has(r,c+1)?0:2)}" height="10" rx="4" fill="${mat.roof}" stroke="${mat.edge}" stroke-width="3"/>`;
+      roofs+=`<path d="M${x+(has(r,c-1)?4:-4)} ${y+32} L${x+U/2} ${y+2} L${x+U-(has(r,c+1)?4:-4)} ${y+32}" fill="none" stroke="${mat.frame}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
-    wins += `<circle cx="${x+U/2}" cy="${y+60}" r="27" fill="#fff8ea" stroke="${mat.edge}" stroke-width="4"/>`;
   });
-  // outline
-  let outline = '';
+  // 牆的外框
   cells.forEach(([r,c])=>{
-    const x=c*U, y=r*U;
-    if(!has(r,c-1)) outline += `<path d="M${x+pad} ${y+pad} V${y+U-(has(r+1,c)?0:pad)}" />`;
-    if(!has(r,c+1)) outline += `<path d="M${x+U-pad} ${y+pad} V${y+U-(has(r+1,c)?0:pad)}" />`;
-    if(!has(r+1,c)) outline += `<path d="M${x+(has(r,c-1)?0:pad)} ${y+U-pad} H${x+U-(has(r,c+1)?0:pad)}" />`;
-    if(!has(r-1,c)) outline += `<path d="M${x+(has(r,c-1)?0:pad)} ${y+pad} H${x+U-(has(r,c+1)?0:pad)}" />`;
+    const x=c*U, y=r*U, top=has(r-1,c)?0:P+14;
+    const x0=x+P, x1=x+U-P, y1=y+U-P;
+    if(!has(r,c-1)) frame+=`<path d="M${x0} ${y+top} V${has(r+1,c)?y+U:y1}"/>`;
+    if(!has(r,c+1)) frame+=`<path d="M${x1} ${y+top} V${has(r+1,c)?y+U:y1}"/>`;
+    if(!has(r+1,c)) frame+=`<path d="M${has(r,c-1)?x:x0} ${y1} H${has(r,c+1)?x+U:x1}"/>`;
   });
-  // fill inner corners where L bends
+  // L 形內角補牆
   cells.forEach(([r,c])=>{
     const x=c*U,y=r*U;
-    if(has(r,c+1)&&has(r+1,c)&&!has(r+1,c+1)) walls += `<rect x="${x+U-pad}" y="${y+U-pad}" width="${pad}" height="${pad}" fill="${mat.wall}"/>`;
-    if(has(r,c-1)&&has(r+1,c)&&!has(r+1,c-1)) walls += `<rect x="${x}" y="${y+U-pad}" width="${pad}" height="${pad}" fill="${mat.wall}"/>`;
-    if(has(r,c+1)&&has(r-1,c)&&!has(r-1,c+1)) walls += `<rect x="${x+U-pad}" y="${y}" width="${pad}" height="${pad}" fill="${mat.wall}"/>`;
-    if(has(r,c-1)&&has(r-1,c)&&!has(r-1,c-1)) walls += `<rect x="${x}" y="${y}" width="${pad}" height="${pad}" fill="${mat.wall}"/>`;
+    [[0,1,1,0],[0,-1,1,0],[0,1,-1,0],[0,-1,-1,0]].forEach(([_,dc,dr])=>{
+      if(has(r,c+dc)&&has(r+dr,c)&&!has(r+dr,c+dc)){
+        const cx = dc>0 ? x+U-P : x, cy = dr>0 ? y+U-P : y;
+        walls+=`<rect x="${cx}" y="${cy}" width="${P}" height="${P}" fill="${mat.wall}"/>`;
+      }
+    });
   });
-  s += `<g>${walls}</g><g fill="none">${details}</g>`;
-  s += `<g fill="none" stroke="${mat.edge}" stroke-width="4" stroke-linecap="round">${outline}</g>`;
-  s += roofs + wins + `</svg>`;
-  return s;
+  return `<svg viewBox="0 0 ${cols*U} ${rows*U}">
+    <g>${walls}</g><g fill="none">${tex}</g>${wins}
+    <g fill="none" stroke="${mat.frame}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">${frame}</g>
+    ${roofs}</svg>`;
 }
 
 
@@ -700,15 +690,15 @@ $('winNext').onclick=()=>{ $('winModal').classList.remove('on'); startLevel(cur+
 
 /* 首頁與過關插圖 */
 (function(){
-  const S=(svg)=>svg.replace('<svg','<svg width="100" height="100"');
+  const S=(svg)=>svg.replace('<svg','<svg width="100" height="100" overflow="visible"');
   $('heroArt').innerHTML=`
     <ellipse cx="170" cy="184" rx="160" ry="12" fill="#cfe5a6"/>
-    <g transform="translate(18,70) scale(.9)">${S(houseSVG([[0,0]],MATS[0]))}</g>
+    <g transform="translate(18,70) scale(0.9)">${S(houseSVG([[0,0]],MATS[0]))}</g>
+    <g transform="translate(27.9,86.5) scale(0.702)">${S(pigSVG('A'))}</g>
     <g transform="translate(122,58) scale(1.05)">${S(houseSVG([[0,0]],MATS[1]))}</g>
-    <g transform="translate(232,70) scale(.9)">${S(houseSVG([[0,0]],MATS[2]))}</g>
-    <g transform="translate(40,102) scale(.44)">${S(pigSVG('A'))}</g>
-    <g transform="translate(149,94) scale(.5)">${S(pigSVG('B'))}</g>
-    <g transform="translate(254,102) scale(.44)">${S(pigSVG('C'))}</g>`;
+    <g transform="translate(133.6,77.2) scale(0.819)">${S(pigSVG('B'))}</g>
+    <g transform="translate(232,70) scale(0.9)">${S(houseSVG([[0,0]],MATS[2]))}</g>
+    <g transform="translate(241.9,86.5) scale(0.702)">${S(pigSVG('C'))}</g>`;
   $('winArt').innerHTML=`
     <g transform="translate(8,4)">${S(houseSVG([[0,0]],MATS[2]))}</g>
     <g transform="translate(29,36) scale(.58)">${S(pigSVG('C'))}</g>
