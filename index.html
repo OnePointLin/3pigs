@@ -111,6 +111,14 @@
   .nudge{animation:nudge .35s}
   @keyframes nudge{0%,100%{transform:translateX(0)}30%{transform:translateX(-5px)}70%{transform:translateX(5px)}}
 
+  /* 聲音按鈕與版本 */
+  .sndBtn{width:42px;height:42px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .sndBtn svg{width:22px;height:22px;display:block;color:#a08572}
+  .sndBtn.off{opacity:.6}
+  .sndGroup{display:flex;gap:8px}
+  .sndTitle{position:absolute;top:calc(var(--safe-t) + 12px);right:14px}
+  .lgroup{display:flex;gap:8px}
+  .ver{position:absolute;left:0;right:0;bottom:calc(var(--safe-b) + 6px);text-align:center;font-size:11px;color:#c9b29e;letter-spacing:1px}
   /* 遊戲 */
   .topbar{width:100%;max-width:420px;display:flex;align-items:center;justify-content:space-between;gap:8px}
   .lvname{font-size:22px;font-weight:bold;letter-spacing:2px;color:#d9735a}
@@ -182,6 +190,8 @@
     石頭上不能蓋房子，草地可以。
   </div>
   <button class="btn" id="goMap">開始</button>
+  <div class="sndGroup sndTitle"><button class="btn ghost sndBtn musBtn"></button><button class="btn ghost sndBtn sfxBtn"></button></div>
+  <div class="ver">v2026.12.08 23:34</div>
 </section>
 
 <!-- 森林小徑地圖 -->
@@ -195,7 +205,7 @@
     </div>
   </div>
   <div class="mapbot">
-    <button class="btn ghost small" id="mapHome">回首頁</button>
+    <div class="lgroup"><button class="btn ghost small" id="mapHome">回首頁</button><button class="btn ghost sndBtn musBtn"></button><button class="btn ghost sndBtn sfxBtn"></button></div>
     <button class="btn small" id="goNow">回到進度</button>
   </div>
 </section>
@@ -211,7 +221,7 @@
   <div class="tip" id="tip"></div>
   <div class="boardwrap"><div class="board" id="board"></div></div>
   <div class="tray" id="tray"></div>
-  <div class="tools"><button class="btn ghost small" id="hintBtn">提示</button></div>
+  <div class="tools"><button class="btn ghost small" id="hintBtn">提示</button><button class="btn ghost sndBtn musBtn"></button><button class="btn ghost sndBtn sfxBtn"></button></div>
 </section>
 
 <div class="modal" id="winModal">
@@ -437,6 +447,7 @@ function startLevel(i){
   $('diff').innerHTML=diffBadge(L.t);
   setTip(i===0?'把房子拖到小豬身上':'每間房子住一隻小豬，大野狼留在外面');
   show('sGame');
+  Sound.enterGame();
   render();
 }
 function occupied(except){
@@ -516,7 +527,7 @@ function onMove(e){
     const [rows,cols]=dims(h.cells), u=cellPx();
     f.style.width=(u*cols)+'px'; f.style.height=(u*rows)+'px';
     f.innerHTML=houseSVG(h.cells,h.mat);
-    document.body.appendChild(f); drag.float=f; drag.el.style.opacity='.25';
+    document.body.appendChild(f); drag.float=f; drag.el.style.opacity='.25'; Sound.fx.pick();
   }
   const u=cellPx();
   drag.float.style.left=(e.clientX-(drag.gc+.5)*u)+'px';
@@ -546,11 +557,11 @@ function onUp(e){
   const d=drag; drag=null; const h=houses[d.k];
   if(d.float) d.float.remove();
   if(!d.moved){ rotateHouse(d.k); return; }
-  if(d.target){ h.pos=d.target; }
+  if(d.target){ h.pos=d.target; Sound.fx.place(); }
   else{
     const b=board.getBoundingClientRect();
     const inside=e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom;
-    if(inside){ setTip('這裡蓋不下喔','bad'); } else { h.pos=null; }
+    if(inside){ setTip('這裡蓋不下喔','bad'); Sound.fx.bad(); } else { h.pos=null; Sound.fx.drop(); }
   }
   render(); check();
 }
@@ -558,7 +569,7 @@ function rotateHouse(k){
   const h=houses[k];
   const r1=rotate(h.cells);
   if(sameShape(r1,h.cells)){ setTip(`${SHAPE_NAME[h.type]}轉了還是一樣喔`); return; }
-  if(!h.pos){ h.cells=r1; render(); return; }
+  if(!h.pos){ h.cells=r1; Sound.fx.rotate(); render(); return; }
   // 以屋內的小豬（沒有就用第一格）為中心轉
   const covered=h.cells.map(([r,c])=>[h.pos[0]+r,h.pos[1]+c]);
   const anchor=covered.find(([r,c])=>'ABC'.includes(grid[r*4+c]))||covered[0];
@@ -568,10 +579,10 @@ function rotateHouse(k){
     if(sameShape(cells,h.cells)) continue;
     for(const [a,b] of cells){
       const pos=[anchor[0]-a,anchor[1]-b];
-      if(canPlace(k,cells,pos)){ h.cells=cells; h.pos=pos; render(); check(); return; }
+      if(canPlace(k,cells,pos)){ h.cells=cells; h.pos=pos; Sound.fx.rotate(); render(); check(); return; }
     }
   }
-  setTip('這裡轉不過去，拖出來再轉看看','bad');
+  setTip('這裡轉不過去，拖出來再轉看看','bad'); Sound.fx.bad();
 }
 
 /* 判定 */
@@ -580,15 +591,17 @@ function check(){
   const placed=houses.filter(h=>h.pos).length;
   const occ=occupied(-1);
   const wolfIdx=grid.indexOf('W');
-  if(occ[wolfIdx]!==undefined){ setTip('糟糕！大野狼跑進房子裡了','bad'); return; }
+  Sound.setIntensity(placed);
+  if(occ[wolfIdx]!==undefined){ setTip('糟糕！大野狼跑進房子裡了','bad'); Sound.fx.growl(); return; }
   const counts=houses.map(()=>0);
   grid.forEach((g,i)=>{ if('ABC'.includes(g)&&occ[i]!==undefined) counts[occ[i]]++; });
-  if(counts.some(n=>n>1)){ setTip('一間房子只能住一隻小豬','bad'); return; }
+  if(counts.some(n=>n>1)){ setTip('一間房子只能住一隻小豬','bad'); Sound.fx.bad(); return; }
   if(placed<houses.length){ setTip(`還有 ${houses.length-placed} 間房子沒蓋`); return; }
-  if(counts.some(n=>n===0)){ setTip('有一間房子裡沒有小豬','bad'); return; }
+  if(counts.some(n=>n===0)){ setTip('有一間房子裡沒有小豬','bad'); Sound.fx.bad(); return; }
   solved=true;
   setTip('大野狼來了！','good');
   const w=$('ch'+wolfIdx); if(w) w.classList.add('wolf-blow');
+  Sound.setMode(null); Sound.fx.huff(); setTimeout(()=>Sound.fx.win(),1350);
   const earned = hintsUsed===0 ? 3 : hintsUsed===1 ? 2 : 1;
   setStars(cur, earned);
   const progressed = cur===cleared && cleared<TOTAL;
@@ -604,6 +617,8 @@ function check(){
       : '大野狼怎麼吹都吹不倒';
     $('winNext').style.display=last?'none':'';
     $('winModal').classList.add('on');
+    [0,1,2].forEach(k=>setTimeout(()=>k<earned?Sound.fx.star(k):Sound.fx.starMiss(), 320+k*180));
+    if(gotHint) setTimeout(()=>Sound.fx.gotHint(), 1000);
   },1450);
 }
 function hint(){
@@ -621,7 +636,7 @@ function hint(){
   if(!target) return;
   const key=target.code+target.cells.join();
   if(key!==lastHintKey){
-    if(hintsLeft()<=0){ setTip('沒有提示了，每過 5 關可以得到 1 個提示','bad'); return; }
+    if(hintsLeft()<=0){ setTip('沒有提示了，每過 5 關可以得到 1 個提示','bad'); Sound.fx.bad(); return; }
     spendHint(); hintsUsed++; lastHintKey=key;
   }
   const hl=$('hlLayer'); clearTimeout(hintTimer);
@@ -631,7 +646,7 @@ function hint(){
     g.style.left=`calc(var(--cell)*${i%4})`; g.style.top=`calc(var(--cell)*${i>>2})`;
     hl.appendChild(g);
   });
-  setTip(`把${SHAPE_NAME[target.code]}蓋在閃爍的位置`);
+  setTip(`把${SHAPE_NAME[target.code]}蓋在閃爍的位置`); Sound.fx.hint();
   hintTimer=setTimeout(()=>hl.querySelectorAll('.hint').forEach(x=>x.remove()),2200);
 }
 
@@ -830,8 +845,8 @@ $('mapScroll').addEventListener('scroll',()=>{ if(!mapRAF) mapRAF=requestAnimati
 $('mapWorld').addEventListener('click',e=>{
   const n=e.target.closest('.node'); if(!n) return;
   const lv=+n.dataset.lv;
-  if(n.classList.contains('lock')){ n.classList.remove('nudge'); void n.getBBox(); n.classList.add('nudge'); return; }
-  startLevel(lv);
+  if(n.classList.contains('lock')){ n.classList.remove('nudge'); void n.getBBox(); n.classList.add('nudge'); Sound.fx.lock(); return; }
+  Sound.fx.click(); startLevel(lv);
 });
 $('goNow').onclick=()=>scrollToNow(true);
 window.addEventListener('resize',()=>{ if($('sMap').classList.contains('on')){ renderedChunks.clear(); $('mapWorld').querySelectorAll('svg').forEach(x=>x.remove()); updateChunks(); } });
@@ -860,8 +875,227 @@ document.addEventListener('touchend',e=>{
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 document.addEventListener('wheel',e=>{ if(e.ctrlKey) e.preventDefault(); },{passive:false});
 document.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key)) e.preventDefault(); });
+/* ---------- 音樂與音效（全部用 Web Audio 即時合成，不需要音檔） ---------- */
+const Sound = (()=>{
+  const MUSIC_KEY='three-pigs-music', SFX_KEY='three-pigs-sfx';
+  const readPref=(k,def)=>{ try{ const v=localStorage.getItem(k); return v===null?def:v==='1' }catch(e){ return def } };
+  let musicOn=readPref(MUSIC_KEY,true), sfxOn=readPref(SFX_KEY,true);
+  // 舊版只有一個開關（2 全開 / 1 只有音效 / 0 靜音），沿用玩家原本的選擇
+  try{ const old=localStorage.getItem('three-pigs-sound'); if(old!==null && localStorage.getItem(MUSIC_KEY)===null){ musicOn=old==='2'; sfxOn=old!=='0'; } }catch(e){}
+  let pending=null;
+  let ctx=null, master, musicBus, sfxBus, noiseBuf;
+  let mode=null, step=0, nextTime=0, timer=null, intensity=0, bars=0;
+  const mf=m=>440*Math.pow(2,(m-69)/12);
+
+  function init(){
+    if(ctx) return true;
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return false;
+    ctx=new AC();
+    const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=4;
+    master=ctx.createGain(); master.gain.value=.9; master.connect(comp); comp.connect(ctx.destination);
+    musicBus=ctx.createGain(); musicBus.gain.value=0; musicBus.connect(master);
+    sfxBus=ctx.createGain(); sfxBus.gain.value=sfxOn?.75:0; sfxBus.connect(master);
+    noiseBuf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
+    const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+    return true;
+  }
+  function unlock(){
+    if(!init()) return;
+    if(ctx.state!=='running') ctx.resume().then(()=>{ if(mode && !timer && !pending) startSeq(); });
+    else if(mode && !timer && !pending) startSeq();
+  }
+  function ok(){ return ctx && ctx.state==='running'; }
+
+  /* 基本聲音 */
+  function tone(f,t,dur,o={}){
+    const {type='triangle',vol=.2,bus=sfxBus,a=.006,glide=null,lp=null,q=1}=o;
+    const osc=ctx.createOscillator(), g=ctx.createGain();
+    osc.type=type; osc.frequency.setValueAtTime(f,t);
+    if(glide) osc.frequency.exponentialRampToValueAtTime(glide,t+dur);
+    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+a); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    let n=osc;
+    if(lp){ const fl=ctx.createBiquadFilter(); fl.type='lowpass'; fl.frequency.value=lp; fl.Q.value=q; osc.connect(fl); n=fl; }
+    n.connect(g); g.connect(bus); osc.start(t); osc.stop(t+dur+.05);
+  }
+  function noise(t,dur,o={}){
+    const {vol=.2,bus=sfxBus,type='bandpass',freq=1200,q=1,sweep=null,a=.005}=o;
+    const src=ctx.createBufferSource(); src.buffer=noiseBuf;
+    const fl=ctx.createBiquadFilter(); fl.type=type; fl.frequency.setValueAtTime(freq,t); fl.Q.value=q;
+    if(sweep) fl.frequency.exponentialRampToValueAtTime(sweep,t+dur);
+    const g=ctx.createGain(); g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+a); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    src.connect(fl); fl.connect(g); g.connect(bus); src.start(t,Math.random()*.5); src.stop(t+dur+.05);
+  }
+  function kick(t,vol=.5){ tone(150,t,.22,{type:'sine',vol,bus:musicBus,glide:45}); }
+  function tick(t,f,vol=.09){ tone(f,t,.05,{type:'sine',vol,bus:musicBus,a:.002}); }
+
+  /* 狼嚎 */
+  function howl(t,bus=sfxBus,vol=.16){
+    const o=ctx.createOscillator(), o2=ctx.createOscillator(), g=ctx.createGain(), fl=ctx.createBiquadFilter();
+    const lfo=ctx.createOscillator(), lg=ctx.createGain();
+    o.type='triangle'; o2.type='sine';
+    o.frequency.setValueAtTime(300,t); o.frequency.linearRampToValueAtTime(560,t+.45);
+    o.frequency.linearRampToValueAtTime(520,t+1.0); o.frequency.linearRampToValueAtTime(330,t+1.6);
+    o2.frequency.setValueAtTime(600,t); o2.frequency.linearRampToValueAtTime(1120,t+.45);
+    o2.frequency.linearRampToValueAtTime(1040,t+1.0); o2.frequency.linearRampToValueAtTime(660,t+1.6);
+    lfo.frequency.value=5.5; lg.gain.value=10; lfo.connect(lg); lg.connect(o.frequency);
+    fl.type='lowpass'; fl.frequency.value=1500;
+    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+.3);
+    g.gain.setValueAtTime(vol,t+1.0); g.gain.exponentialRampToValueAtTime(.0001,t+1.7);
+    const g2=ctx.createGain(); g2.gain.value=.25;
+    o.connect(fl); o2.connect(g2); g2.connect(fl); fl.connect(g); g.connect(bus);
+    [o,o2,lfo].forEach(x=>{ x.start(t); x.stop(t+1.8); });
+    noise(t+.05,1.5,{vol:vol*.18,bus,freq:1300,q:2});
+  }
+
+  /* ---------- 背景音樂 ---------- */
+  // 遊戲中：D 小調，低音偷偷摸摸往下走，時鐘滴答聲，房子蓋越多越緊張
+  const GAME={bpm:128, roots:[50,46,43,45],
+    bass:[0,null,0,null,12,null,0,null,7,null,0,null,6,null,5,null],
+    mel:[{0:69,3:65,6:62,8:64,10:65,11:68,12:69},
+         {0:70,3:65,6:62,10:65,12:67,14:65},
+         {0:67,3:70,6:74,8:73,10:74,12:70},
+         {0:73,3:69,6:64,8:69,10:73,11:76,12:73,14:69}]};
+  // 地圖與首頁：F 大調，輕快但帶一點冒險感
+  const MAP={bpm:112, roots:[53,48,50,46],
+    bass:[0,null,7,null,12,null,7,null,0,null,7,null,12,null,7,null],
+    mel:[{0:72,2:69,4:65,6:69,8:72,10:74,12:72},
+         {0:67,2:72,4:76,6:72,8:67,12:64},
+         {0:69,2:74,4:77,6:74,8:69,12:65},
+         {0:70,2:74,4:77,6:74,8:72,10:70,12:69,14:67}]};
+  function stepDur(){ const s=mode==='game'?GAME:MAP; return 60/(s.bpm+(mode==='game'?intensity*6:0))/4; }
+  function playStep(i,t){
+    const s=mode==='game'?GAME:MAP, bar=Math.floor(i/16)%4, st=i%16, root=s.roots[bar], d=stepDur();
+    const b=s.bass[st];
+    if(b!==null) tone(mf(root-12+b+12),t,d*1.6,{type:mode==='game'?'square':'triangle',vol:mode==='game'?.11:.14,bus:musicBus,lp:mode==='game'?700:1200});
+    const m=s.mel[bar][st];
+    if(m) tone(mf(m),t,d*(mode==='game'?1.4:2),{type:'triangle',vol:.12,bus:musicBus,a:.004});
+    if(mode==='game'){
+      if(st===0||st===8) kick(t,.42);
+      if(intensity>=2 && (st===6||st===14)) kick(t,.25);
+      if(st%4===0) tick(t, st%8===0?1500:1100, .07);               // 時鐘滴答
+      if(intensity>=1) noise(t,.04,{vol:st%2?.02:.035,bus:musicBus,type:'highpass',freq:7000});
+      if(intensity>=2 && st===0){                                   // 低沉的弦樂顫音
+        [0,7].forEach(off=>{
+          const o=ctx.createOscillator(), g=ctx.createGain(), fl=ctx.createBiquadFilter(), lfo=ctx.createOscillator(), lg=ctx.createGain();
+          o.type='sawtooth'; o.frequency.value=mf(root-12+off); fl.type='lowpass'; fl.frequency.value=600;
+          g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.05,t+.2); g.gain.setValueAtTime(.05,t+d*14); g.gain.exponentialRampToValueAtTime(.0001,t+d*16);
+          lfo.frequency.value=9; lg.gain.value=.03; lfo.connect(lg); lg.connect(g.gain);
+          o.connect(fl); fl.connect(g); g.connect(musicBus); o.start(t); lfo.start(t); o.stop(t+d*16+.05); lfo.stop(t+d*16+.05);
+        });
+      }
+      if(st===0 && bar===0){ bars++; if(bars%4===0) howl(t+d*4,musicBus,.08); } // 遠方偶爾傳來狼嚎
+    }else{
+      if(st%4===0) tick(t, st===0?1300:900, .05);
+      if(st===0) kick(t,.25);
+    }
+  }
+  function startSeq(){
+    if(!ok() || !mode || !musicOn) return;
+    step=0; bars=0; nextTime=ctx.currentTime+.08;
+    musicBus.gain.cancelScheduledValues(ctx.currentTime);
+    musicBus.gain.setValueAtTime(musicBus.gain.value,ctx.currentTime);
+    musicBus.gain.linearRampToValueAtTime(.32,ctx.currentTime+.6);
+    clearInterval(timer);
+    timer=setInterval(()=>{ while(nextTime<ctx.currentTime+.15){ playStep(step,nextTime); nextTime+=stepDur(); step=(step+1)%64; } },25);
+  }
+  function stopSeq(fade=.4){
+    clearInterval(timer); timer=null;
+    if(!ctx) return;
+    musicBus.gain.cancelScheduledValues(ctx.currentTime);
+    musicBus.gain.setValueAtTime(musicBus.gain.value,ctx.currentTime);
+    musicBus.gain.linearRampToValueAtTime(0,ctx.currentTime+fade);
+  }
+  function setMode(m){
+    if(m===mode && (timer||pending)) return;
+    clearTimeout(pending); pending=null;
+    mode=m; intensity=0;
+    stopSeq(.15);
+    if(m) pending=setTimeout(()=>{ pending=null; startSeq(); },160);
+  }
+  // 每次進入關卡：音樂先停，傳來一聲狼嚎，接著才開始遊戲音樂
+  function enterGame(){
+    clearTimeout(pending); pending=null;
+    mode='game'; intensity=0;
+    stopSeq(.15);
+    if(ok() && sfxOn) howl(ctx.currentTime+.15);
+    pending=setTimeout(()=>{ pending=null; startSeq(); },1900);
+  }
+
+  /* ---------- 音效 ---------- */
+  const fx={
+    click(){ if(!ok())return; tone(880,ctx.currentTime,.06,{vol:.12}); },
+    pick(){ if(!ok())return; tone(420,ctx.currentTime,.1,{type:'sine',vol:.2,glide:760}); },
+    drop(){ if(!ok())return; tone(600,ctx.currentTime,.1,{type:'sine',vol:.14,glide:320}); },
+    place(){ if(!ok())return; const t=ctx.currentTime;
+      tone(190,t,.14,{type:'triangle',vol:.35,glide:120}); noise(t,.06,{vol:.25,freq:1800,q:3}); tone(330,t+.05,.08,{vol:.12}); },
+    rotate(){ if(!ok())return; const t=ctx.currentTime; tone(620,t,.05,{vol:.12}); tone(830,t+.05,.06,{vol:.12}); },
+    bad(){ if(!ok())return; const t=ctx.currentTime; tone(150,t,.2,{type:'square',vol:.12,glide:100,lp:900}); },
+    growl(){ if(!ok())return; const t=ctx.currentTime;
+      const o=ctx.createOscillator(), g=ctx.createGain(), fl=ctx.createBiquadFilter(), lfo=ctx.createOscillator(), lg=ctx.createGain();
+      o.type='sawtooth'; o.frequency.setValueAtTime(95,t); o.frequency.linearRampToValueAtTime(70,t+.7);
+      fl.type='lowpass'; fl.frequency.value=650; lfo.frequency.value=28; lg.gain.value=.12; lfo.connect(lg); lg.connect(g.gain);
+      g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.22,t+.08); g.gain.exponentialRampToValueAtTime(.0001,t+.75);
+      o.connect(fl); fl.connect(g); g.connect(sfxBus); o.start(t); lfo.start(t); o.stop(t+.8); lfo.stop(t+.8);
+      noise(t,.6,{vol:.08,freq:400,q:1}); },
+    hint(){ if(!ok())return; const t=ctx.currentTime; [1047,1319,1568,2093].forEach((f,i)=>tone(f,t+i*.07,.3,{type:'sine',vol:.13})); },
+    howl(){ if(!ok())return; howl(ctx.currentTime+.15); },
+    huff(){ if(!ok())return; const t=ctx.currentTime; // 大野狼呼～呼～吹三次
+      for(let i=0;i<3;i++) noise(t+i*.45,.38,{vol:.32,freq:500,sweep:1800,q:.8,a:.08}); },
+    win(){ if(!ok())return; const t=ctx.currentTime;
+      [72,76,79,84].forEach((m,i)=>tone(mf(m),t+i*.11,.35,{type:'triangle',vol:.2}));
+      [60,64,67,72].forEach(m=>tone(mf(m),t+.48,.9,{type:'triangle',vol:.1})); tone(mf(84),t+.48,.9,{type:'sine',vol:.12}); },
+    star(i){ if(!ok())return; const t=ctx.currentTime; tone(1320*(1+i*.125),t,.45,{type:'sine',vol:.18}); tone(2640*(1+i*.125),t,.2,{type:'sine',vol:.05}); },
+    starMiss(){ if(!ok())return; tone(520,ctx.currentTime,.12,{type:'sine',vol:.06}); },
+    gotHint(){ if(!ok())return; const t=ctx.currentTime; [1568,2093,2637].forEach((f,i)=>tone(f,t+i*.09,.4,{type:'sine',vol:.12})); },
+    lock(){ if(!ok())return; tone(180,ctx.currentTime,.12,{type:'triangle',vol:.2,glide:140}); },
+  };
+
+  function setIntensity(n){ intensity=n; }
+  function setMusic(on){
+    musicOn=on; try{ localStorage.setItem(MUSIC_KEY,on?'1':'0') }catch(e){}
+    if(!on) stopSeq(.2); else if(mode && !pending){ unlock(); startSeq(); }
+  }
+  function setSfx(on){
+    sfxOn=on; try{ localStorage.setItem(SFX_KEY,on?'1':'0') }catch(e){}
+    if(ctx) sfxBus.gain.value=on?.75:0;
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(!ctx) return;
+    if(document.hidden){ stopSeq(.05); ctx.suspend(); }
+    else { ctx.resume().then(()=>{ if(mode && musicOn && !pending) startSeq(); }); }
+  });
+  return {unlock, setMode, enterGame, setIntensity, setMusic, setSfx, get musicOn(){return musicOn}, get sfxOn(){return sfxOn}, fx};
+})();
+
+/* 兩個圖示開關：音樂（音符）、音效（喇叭）；關掉時加一條紅色斜線 */
+function musicIcon(on){
+  return `<path d="M9 17.5V6l10-2.5v11.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    <ellipse cx="6.5" cy="17.5" rx="3" ry="2.4" fill="currentColor"/><ellipse cx="16.5" cy="15" rx="3" ry="2.4" fill="currentColor"/>
+    ${on?'':'<path d="M3 3l18 18" stroke="#d0564a" stroke-width="2.4" stroke-linecap="round"/>'}`;
+}
+function sfxIcon(on){
+  return `<path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
+    ${on?'<path d="M15.5 8.5a5 5 0 0 1 0 7 M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+        :'<path d="M15.5 9l5.5 6 M21 9l-5.5 6" stroke="#d0564a" stroke-width="2.4" stroke-linecap="round"/>'}`;
+}
+function updateSoundBtns(){
+  document.querySelectorAll('.musBtn').forEach(b=>{ b.innerHTML=`<svg viewBox="0 0 24 24">${musicIcon(Sound.musicOn)}</svg>`; b.classList.toggle('off',!Sound.musicOn); b.setAttribute('aria-label',Sound.musicOn?'關掉音樂':'打開音樂'); });
+  document.querySelectorAll('.sfxBtn').forEach(b=>{ b.innerHTML=`<svg viewBox="0 0 24 24">${sfxIcon(Sound.sfxOn)}</svg>`; b.classList.toggle('off',!Sound.sfxOn); b.setAttribute('aria-label',Sound.sfxOn?'關掉音效':'打開音效'); });
+}
+document.querySelectorAll('.musBtn').forEach(b=>b.addEventListener('click',e=>{
+  e.stopPropagation(); Sound.unlock(); Sound.setMusic(!Sound.musicOn); updateSoundBtns(); Sound.fx.click();
+}));
+document.querySelectorAll('.sfxBtn').forEach(b=>b.addEventListener('click',e=>{
+  e.stopPropagation(); Sound.unlock(); Sound.setSfx(!Sound.sfxOn); updateSoundBtns(); Sound.fx.click();
+}));
+updateSoundBtns();
+// 瀏覽器規定要使用者先點一下才能發出聲音
+['pointerdown','touchend','click'].forEach(ev=>document.addEventListener(ev,()=>Sound.unlock(),{passive:true}));
+// 所有按鈕的點擊聲
+document.addEventListener('click',e=>{ const b=e.target.closest('.btn'); if(b && !b.classList.contains('sndBtn')) Sound.fx.click(); });
+
 /* ---------- 畫面切換 ---------- */
-function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id)); fitScreen(); }
+function show(id){ document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id)); fitScreen(); if(id!=='sGame') Sound.setMode('map'); }
 $('goMap').onclick=buildMap;
 $('mapHome').onclick=()=>show('sTitle');
 $('backMap').onclick=buildMap;
@@ -873,6 +1107,7 @@ $('winNext').onclick=()=>{ $('winModal').classList.remove('on'); startLevel(cur+
 $('starIcon').innerHTML=starShape(12,12.5,10,STAR_ON);
 $('bulbIcon').innerHTML=bulbIcon(true);
 updateHintBtn();
+Sound.setMode('map');
 /* 首頁與過關插圖 */
 (function(){
   const S=(svg)=>svg.replace('<svg','<svg width="100" height="100" overflow="visible"');
