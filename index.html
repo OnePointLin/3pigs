@@ -191,7 +191,7 @@
   </div>
   <button class="btn" id="goMap">開始</button>
   <div class="sndGroup sndTitle"><button class="btn ghost sndBtn musBtn"></button><button class="btn ghost sndBtn sfxBtn"></button></div>
-  <div class="ver">v2026.12.08 23:34</div>
+  <div class="ver">v2026.12.10 08:25</div>
 </section>
 
 <!-- 森林小徑地圖 -->
@@ -877,6 +877,8 @@ document.addEventListener('wheel',e=>{ if(e.ctrlKey) e.preventDefault(); },{pass
 document.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key)) e.preventDefault(); });
 /* ---------- 音樂與音效（全部用 Web Audio 即時合成，不需要音檔） ---------- */
 const Sound = (()=>{
+  // iOS：讓網頁音訊走「播放」類別，靜音鍵開著也能出聲
+  try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
   const MUSIC_KEY='three-pigs-music', SFX_KEY='three-pigs-sfx';
   const readPref=(k,def)=>{ try{ const v=localStorage.getItem(k); return v===null?def:v==='1' }catch(e){ return def } };
   let musicOn=readPref(MUSIC_KEY,true), sfxOn=readPref(SFX_KEY,true);
@@ -889,6 +891,7 @@ const Sound = (()=>{
 
   function init(){
     if(ctx) return true;
+    try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
     const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return false;
     ctx=new AC();
     const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=4;
